@@ -1,0 +1,3694 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <!-- No user-scalable=no to avoid iOS standalone keyboard focus issues -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Kênh Bé Xem (v10)</title>
+
+  <!-- iOS & Mobile Standalone Web App Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kênh Bé Xem" />
+  <meta id="themeColorMeta" name="theme-color" content="#FF6B6B" />
+
+  <!-- Inline SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23FF6B6B'/%3E%3Crect x='28' y='44' width='124' height='92' rx='24' fill='%23FFF8F0'/%3E%3Cpolygon points='76,68 76,112 114,90' fill='%23FF6B6B'/%3E%3C/svg%3E" />
+
+  <!-- Fallback SVG Apple Touch Icon (overridden dynamically by 180x180 PNG via canvas) -->
+  <link id="appleTouchIconLink" rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23FF6B6B'/%3E%3Crect x='28' y='44' width='124' height='92' rx='24' fill='%23FFF8F0'/%3E%3Cpolygon points='76,68 76,112 114,90' fill='%23FF6B6B'/%3E%3C/svg%3E" />
+
+  <style>
+    /* ==================== DESIGN TOKENS ==================== */
+    :root {
+      --bg: #FFF8F0;
+      --surface: #FFFFFF;
+      --primary: #FF6B6B;
+      --primary-dark: #E85555;
+      --secondary: #4ECDC4;
+      --secondary-dark: #36B5AC;
+      --accent: #FFE66D;
+      --text: #1E293B;
+      --muted: #64748B;
+      --danger: #EF4444;
+      --warning: #F59E0B;
+      --success: #10B981;
+      --radius: 20px;
+      --shadow: 0 10px 28px rgba(30, 41, 59, 0.08);
+    }
+
+    /* ==================== BASE & iOS SAFE SCROLL ==================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-overflow-scrolling: touch;
+      overflow-x: hidden;
+    }
+
+    /* Force pure black backdrop under safe areas when player is open (removes white bottom bar) */
+    html.player-open,
+    body.player-open {
+      background: #000000 !important;
+      overflow: hidden !important;
+      height: 100% !important;
+    }
+
+    button {
+      font-family: inherit;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* Ensure inputs always trigger iOS/iPadOS keyboard reliably */
+    input, textarea, select {
+      font-family: inherit;
+      font-size: 16px !important;
+      touch-action: auto !important;
+      -webkit-user-select: text !important;
+      user-select: text !important;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==================== KID VIEW ==================== */
+    #kidView {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-bottom: max(32px, env(safe-area-inset-bottom));
+      background:
+        radial-gradient(circle at 10% 10%, rgba(255, 230, 109, 0.35), transparent 35%),
+        radial-gradient(circle at 90% 15%, rgba(78, 205, 196, 0.28), transparent 35%),
+        var(--bg);
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      color: #FFFFFF;
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+      padding-bottom: 12px;
+      box-shadow: 0 6px 20px rgba(255, 107, 107, 0.28);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .brand-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.24);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .v-badge {
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.28);
+      color: #FFFFFF;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .timer-pill.warning {
+      background: var(--warning);
+      border-color: #FEF3C7;
+      color: #1E293B;
+    }
+
+    .timer-pill.danger {
+      background: var(--danger);
+      border-color: #FEE2E2;
+      color: #FFFFFF;
+      animation: pulseBadge 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulseBadge {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .lock-btn {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.2);
+      color: #FFFFFF;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .lock-btn:active { transform: scale(0.94); }
+
+    .kid-main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
+    }
+
+    .tabs-bar {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 2px 14px 2px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .tabs-bar::-webkit-scrollbar { display: none; }
+
+    .channel-tab {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      border: 2px solid #E2E8F0;
+      background: #FFFFFF;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(30, 41, 59, 0.05);
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .channel-tab.active {
+      background: var(--secondary);
+      border-color: var(--secondary-dark);
+      color: #FFFFFF;
+      box-shadow: 0 6px 14px rgba(78, 205, 196, 0.35);
+    }
+
+    .channel-tab:active { transform: scale(0.95); }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    @media (min-width: 560px) {
+      .video-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 960px) {
+      .video-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .video-card {
+      background: var(--surface);
+      border-radius: 22px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+      padding: 0;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .video-card:active {
+      transform: scale(0.97);
+    }
+
+    @media (hover: hover) {
+      .video-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 14px 32px rgba(30, 41, 59, 0.13);
+      }
+    }
+
+    .thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1E293B;
+      overflow: hidden;
+    }
+
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .play-bubble {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.16);
+    }
+
+    .play-bubble-circle {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: rgba(255, 107, 107, 0.94);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+      border: 3px solid #FFFFFF;
+    }
+
+    .type-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: rgba(15, 23, 42, 0.78);
+      color: #FFFFFF;
+      backdrop-filter: blur(4px);
+    }
+
+    .card-body {
+      padding: 14px 16px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.38;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-channel {
+      margin: auto 0 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .empty-state {
+      text-align: center;
+      background: #FFFFFF;
+      border-radius: 24px;
+      padding: 40px 24px;
+      box-shadow: var(--shadow);
+      max-width: 480px;
+      margin: 24px auto;
+    }
+
+    /* ==================== EDGE-TO-EDGE FULLSCREEN PLAYER ==================== */
+    #playerModal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      min-height: -webkit-fill-available;
+      background: #000000;
+      z-index: 9999;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+    }
+
+    .player-black-bg {
+      position: absolute;
+      inset: -4px;
+      background: #000000;
+      z-index: 1;
+    }
+
+    #ytPlayerContainer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ytPlayerContainer iframe {
+      display: block !important;
+      width: 100% !important;
+      height: 100% !important;
+      border: 0 !important;
+      background: #000000 !important;
+      pointer-events: none !important;
+    }
+
+    /* Transparent shield blocking direct taps on YouTube logo / title / share links */
+    #playerTouchShield {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    /* Dark overlay when paused hides YouTube's paused recommendations */
+    #pausedOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 15;
+      background: rgba(0, 0, 0, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .big-play-btn {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 4px solid rgba(255, 255, 255, 0.9);
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+      transition: transform 0.14s ease;
+    }
+
+    .big-play-btn:active { transform: scale(0.94); }
+
+    /* Error overlay when YouTube blocks embed or fails to load */
+    #playerErrorOverlay {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.94);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 14px;
+    }
+
+    /* PERSISTENT TIMER PILL (ALWAYS VISIBLE WHILE PLAYING) */
+    #hudTimerPillWrap {
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 35;
+      pointer-events: none;
+    }
+
+    #hudTimerPill {
+      flex-shrink: 0;
+      font-size: 13px;
+      padding: 6px 12px;
+      background: rgba(15, 23, 42, 0.65);
+      border-color: rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    #hudTimerPill.warning {
+      background: var(--warning);
+      border-color: #FEF3C7;
+      color: #1E293B;
+    }
+
+    #hudTimerPill.danger {
+      background: var(--danger);
+      border-color: #FEE2E2;
+      color: #FFFFFF;
+    }
+
+    /* TOP HUD (TITLE + CLOSE BUTTON - AUTO-HIDES WHILE PLAYING, APPEARS ON TAP) */
+    #playerTopHud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: calc(max(14px, env(safe-area-inset-right)) + 116px);
+      padding-bottom: 18px;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.5) 60%, rgba(0, 0, 0, 0) 100%);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      pointer-events: none;
+    }
+
+    #playerTopHud.hud-hidden {
+      opacity: 0;
+      transform: translateY(-16px);
+      pointer-events: none;
+    }
+
+    #playerTopHud > * {
+      pointer-events: auto;
+    }
+
+    #playerTopHud.hud-hidden > * {
+      pointer-events: none;
+    }
+
+    #hudVideoTitle {
+      flex: 1;
+      min-width: 0;
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+    }
+
+    .hud-close-btn {
+      flex-shrink: 0;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(15, 23, 42, 0.72);
+      color: #FFFFFF;
+      font-size: 19px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hud-close-btn:active { transform: scale(0.92); }
+
+    /* BOTTOM HUD (AUTO-HIDES WHILE PLAYING) */
+    #playerBottomHud {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding-top: 28px;
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+      padding-bottom: max(14px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, #000000 0%, rgba(0, 0, 0, 0.92) 45%, rgba(0, 0, 0, 0) 100%);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #playerBottomHud.hud-hidden {
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+    }
+
+    .seek-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .time-label {
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    #seekSlider {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28);
+      accent-color: var(--primary);
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    #seekSlider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      min-width: 46px;
+      height: 46px;
+      padding: 0 11px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:active { transform: scale(0.92); }
+
+    .ctrl-btn.primary {
+      min-width: 56px;
+      height: 52px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      border-color: rgba(255, 255, 255, 0.55);
+      box-shadow: 0 6px 18px rgba(255, 107, 107, 0.4);
+    }
+
+    .ctrl-btn.active {
+      background: var(--secondary);
+      border-color: #FFFFFF;
+      color: #0F172A;
+    }
+
+    /* QUALITY POPOVER MENU */
+    .quality-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+
+    #qualityMenu {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      right: 0;
+      min-width: 148px;
+      max-height: 240px;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(10px);
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .quality-menu-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 4px 10px 2px 10px;
+    }
+
+    .quality-option {
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .quality-option:active {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .quality-option.active {
+      background: var(--secondary);
+      color: #0F172A;
+    }
+
+    /* ==================== PARENT VIEW ==================== */
+    #parentView {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #F1F5F9;
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+      padding-bottom: max(40px, env(safe-area-inset-bottom));
+    }
+
+    .parent-container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .parent-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .ios-tip-box {
+      background: #FFFBEB;
+      border: 1.5px solid #FCD34D;
+      color: #78350F;
+      border-radius: 16px;
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    .parent-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .parent-tab-btn {
+      flex: 1 0 auto;
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      border: 2px solid #E2E8F0;
+      background: #FFFFFF;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .parent-tab-btn.active {
+      background: var(--text);
+      border-color: var(--text);
+      color: #FFFFFF;
+    }
+
+    .panel-card {
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 18px;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      border: 1px solid #E2E8F0;
+    }
+
+    .panel-title {
+      margin: 0 0 14px 0;
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 800;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    .form-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 2px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .form-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.18);
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .url-row .form-input {
+      flex: 1 1 220px;
+    }
+
+    .btn-primary {
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255, 107, 107, 0.28);
+    }
+
+    .btn-secondary {
+      min-height: 46px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      border: 2px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-teal {
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #4ECDC4 0%, #36B5AC 100%);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      min-height: 36px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: none;
+      background: #FEE2E2;
+      color: #B91C1C;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .fetch-status {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 6px;
+      min-height: 16px;
+    }
+
+    .playlist-extract-box {
+      background: #F0FDFA;
+      border: 1.5px solid #5EEAD4;
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .playlist-check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 800;
+      color: #0F766E;
+    }
+
+    .playlist-check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      margin: 1px 0 0 0;
+      accent-color: #0D9488;
+      -webkit-appearance: checkbox !important;
+      appearance: checkbox !important;
+      cursor: pointer;
+    }
+
+    .playlist-sub-note {
+      font-size: 12px;
+      font-weight: 600;
+      color: #115E59;
+      margin: 2px 0 0 0;
+      line-height: 1.4;
+    }
+
+    .playlist-mode-select {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1.5px solid #99F6E4;
+      background: #FFFFFF;
+      color: var(--text);
+      font-size: 14px !important;
+      font-weight: 700;
+    }
+
+    .extract-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #FFFFFF;
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid #CCFBF1;
+    }
+
+    .extract-progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      overflow: hidden;
+    }
+
+    .extract-progress-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #4ECDC4 0%, #0D9488 100%);
+      transition: width 0.2s ease;
+    }
+
+    .extract-progress-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0F766E;
+    }
+
+    .btn-extract-sm {
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: none;
+      background: #CCFBF1;
+      color: #0F766E;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .manage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .manage-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: 16px;
+      border: 1.5px solid #E2E8F0;
+      background: #F8FAFC;
+      flex-wrap: wrap;
+    }
+
+    .manage-thumb {
+      width: 96px;
+      height: 54px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #1E293B;
+      flex-shrink: 0;
+    }
+
+    .manage-info {
+      flex: 1 1 180px;
+      min-width: 0;
+    }
+
+    .manage-title {
+      margin: 0 0 4px 0;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .manage-meta {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .manage-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .icon-sm-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1.5px solid #CBD5E1;
+      background: #FFFFFF;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-sm-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* TIMER PANEL */
+    .timer-display-box {
+      background: linear-gradient(135deg, #1E293B 0%, #334155 100%);
+      color: #FFFFFF;
+      border-radius: 20px;
+      padding: 22px 18px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .timer-big-num {
+      font-size: 48px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      margin: 4px 0;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .preset-btn {
+      min-height: 46px;
+      border-radius: 14px;
+      border: 2px solid #E2E8F0;
+      background: #F8FAFC;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .preset-btn:active {
+      background: var(--secondary);
+      border-color: var(--secondary-dark);
+      color: #FFFFFF;
+    }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stepper-btn {
+      min-width: 52px;
+      min-height: 46px;
+      padding: 0 10px;
+      border-radius: 12px;
+      border: 2px solid #CBD5E1;
+      background: #F8FAFC;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .stepper-row .form-input {
+      width: 88px;
+      text-align: center;
+      font-weight: 800;
+    }
+
+    /* ==================== MODALS, PIN, TIME UP & TOAST ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    #pinModal {
+      z-index: 100000;
+    }
+
+    #confirmModal {
+      z-index: 100005;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: #FFFFFF;
+      border-radius: 26px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 22px 48px rgba(15, 23, 42, 0.35);
+    }
+
+    .pin-dots {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin: 18px 0 8px 0;
+    }
+
+    .pin-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2.5px solid #CBD5E1;
+      background: transparent;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+    }
+
+    .pin-dot.filled {
+      background: var(--primary);
+      border-color: var(--primary);
+      transform: scale(1.1);
+    }
+
+    .pin-error {
+      min-height: 18px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--danger);
+      margin-bottom: 12px;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .key-btn {
+      height: 58px;
+      border-radius: 16px;
+      border: 1.5px solid #E2E8F0;
+      background: #F8FAFC;
+      color: var(--text);
+      font-size: 22px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .key-btn:active {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .key-btn.key-alt {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    #timeUpOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 99990;
+      background: linear-gradient(160deg, #1E293B 0%, #0F172A 100%);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      gap: 14px;
+    }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: max(24px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 100010;
+      background: rgba(15, 23, 42, 0.94);
+      color: #FFFFFF;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      max-width: calc(100vw - 32px);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #toast.success {
+      background: #065F46;
+      border: 1.5px solid #34D399;
+    }
+
+    #toast.error {
+      background: #991B1B;
+      border: 1.5px solid #F87171;
+    }
+  </style>
+</head>
+<body>
+  <!-- ==================== KID VIEW ==================== -->
+  <div id="kidView">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon">📺</div>
+          <h1 class="brand-title">Kênh Bé Xem <span class="v-badge">v10</span></h1>
+        </div>
+        <div class="header-actions">
+          <div id="kidTimerPill" class="timer-pill">⏰ 30:00</div>
+          <button type="button" class="lock-btn" onclick="openPinModal('parent')" aria-label="Chế độ Bố Mẹ">🔒</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="kid-main">
+      <nav id="channelTabs" class="tabs-bar" aria-label="Danh sách kênh"></nav>
+      <section id="videoGrid" class="video-grid"></section>
+      <div id="kidEmptyState" class="empty-state hidden">
+        <div style="font-size: 52px; margin-bottom: 10px;">🎈</div>
+        <h2 style="margin: 0 0 8px 0; font-size: 20px; font-weight: 900;">Chưa có video nào</h2>
+        <p style="margin: 0 0 18px 0; font-size: 14px; color: var(--muted);">Bố mẹ nhấn biểu tượng ổ khóa 🔒 ở góc trên để thêm các kênh và video an toàn cho bé nhé!</p>
+        <button type="button" class="btn-primary" onclick="openPinModal('parent')">🔒 Mở chế độ Bố Mẹ</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== FULLSCREEN PLAYER MODAL ==================== -->
+  <div id="playerModal" class="hidden" role="dialog" aria-modal="true" aria-label="Trình phát video">
+    <div class="player-black-bg"></div>
+    <div id="ytPlayerContainer">
+      <div id="ytPlayerMount"></div>
+    </div>
+
+    <!-- Transparent shield: blocks YouTube logo clicks & toggles HUD on light tap -->
+    <div id="playerTouchShield" onclick="toggleHudOnTap()"></div>
+
+    <!-- Paused overlay: hides YouTube recommendations when paused -->
+    <div id="pausedOverlay" class="hidden" onclick="togglePlayPause()">
+      <button type="button" class="big-play-btn" aria-label="Tiếp tục phát">
+        <svg width="46" height="46" fill="currentColor" viewBox="0 0 24 24" style="margin-left: 5px;"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+    </div>
+
+    <!-- Error overlay: shows clear Vietnamese message if YouTube blocks embed -->
+    <div id="playerErrorOverlay" class="hidden">
+      <div style="font-size: 52px;">📺</div>
+      <h3 style="margin: 0; font-size: 20px; font-weight: 900;">Không thể phát video này</h3>
+      <p id="playerErrorMsg" style="margin: 0; max-width: 380px; font-size: 14px; opacity: 0.85; line-height: 1.5;"></p>
+      <div class="btn-row" style="justify-content: center; margin-top: 6px;">
+        <button id="playerErrorNextBtn" type="button" class="btn-teal" onclick="nextVideo()">⏭ Video tiếp</button>
+        <button type="button" class="btn-primary" onclick="closePlayer()">✕ Đóng</button>
+      </div>
+    </div>
+
+    <!-- PERSISTENT TIMER PILL (ALWAYS VISIBLE WHILE PLAYING) -->
+    <div id="hudTimerPillWrap">
+      <div id="hudTimerPill" class="timer-pill">⏰ 30:00</div>
+    </div>
+
+    <!-- TOP HUD (TITLE + CLOSE BUTTON - SHOWS ON TAP / PAUSE) -->
+    <div id="playerTopHud">
+      <button type="button" class="hud-close-btn" onclick="closePlayer()" aria-label="Đóng trình phát">✕</button>
+      <div id="hudVideoTitle">Đang phát video</div>
+    </div>
+
+    <!-- BOTTOM HUD (SEEK BAR + CONTROLS: CC, QUALITY, MUTE) -->
+    <div id="playerBottomHud">
+      <div class="seek-row">
+        <span id="seekCurrentTime" class="time-label">00:00</span>
+        <input id="seekSlider" type="range" min="0" max="100" step="1" value="0"
+               aria-label="Thanh tua video"
+               oninput="handleSeekInput(this.value)"
+               onchange="handleSeekCommit(this.value)" />
+        <span id="seekDurationTime" class="time-label">00:00</span>
+      </div>
+      <div class="controls-row">
+        <button type="button" class="ctrl-btn" onclick="prevVideo()" aria-label="Video trước">
+          <svg width="22" height="22" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn" onclick="skipSeconds(-10)" aria-label="Lùi 10 giây">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span>10s</span>
+        </button>
+        <button id="playPauseBtn" type="button" class="ctrl-btn primary" onclick="togglePlayPause()" aria-label="Phát hoặc tạm dừng">
+          <svg id="playPauseIcon" width="28" height="28" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn" onclick="skipSeconds(10)" aria-label="Tới 10 giây">
+          <span>10s</span>
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+        </button>
+        <button type="button" class="ctrl-btn" onclick="nextVideo()" aria-label="Video tiếp theo">
+          <svg width="22" height="22" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+        <button id="loopBtn" type="button" class="ctrl-btn" onclick="toggleLoop()" aria-label="Lặp lại video">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+        <button id="ccBtn" type="button" class="ctrl-btn" onclick="toggleSubtitles()" aria-label="Bật hoặc tắt phụ đề">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+            <path d="M10 10.5a2 2 0 1 0 0 3"></path>
+            <path d="M16 10.5a2 2 0 1 0 0 3"></path>
+          </svg>
+          <span>CC</span>
+        </button>
+        <div class="quality-wrap">
+          <button id="qualityBtn" type="button" class="ctrl-btn" onclick="toggleQualityMenu()" aria-label="Chọn độ phân giải video">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span id="qualityLabel">Auto</span>
+          </button>
+          <div id="qualityMenu" class="hidden" role="menu" aria-label="Danh sách độ phân giải"></div>
+        </div>
+        <button id="muteBtn" type="button" class="ctrl-btn" onclick="toggleMute()" aria-label="Bật hoặc tắt tiếng">
+          <svg id="muteIcon" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PARENT VIEW ==================== -->
+  <div id="parentView" class="hidden">
+    <div class="parent-container">
+      <div class="parent-topbar">
+        <div>
+          <h2 style="margin: 0; font-size: 22px; font-weight: 900;">⚙️ Quản lý Bố Mẹ</h2>
+          <p style="margin: 2px 0 0 0; font-size: 13px; color: var(--muted);">Phiên bản v10 • Lưu cục bộ trên thiết bị</p>
+        </div>
+        <button type="button" class="btn-primary" onclick="exitParentMode()">✕ Xong (Về Bé Xem)</button>
+      </div>
+
+      <div id="iosStandaloneTip" class="ios-tip-box hidden">
+        💡 <strong>Mẹo trên iPhone / iPad (Màn hình chính):</strong> Nếu bàn phím ảo tạm thời không bật lên khi chạm ô nhập, bố mẹ có thể dùng nút <strong>📋 Dán link</strong> và các nút <strong>-5p / -1p / +1p / +5p</strong>. Để khắc phục triệt để lỗi bàn phím Web App của iOS, hãy chỉ giữ lại 1 icon duy nhất ngoài Màn hình chính rồi khởi động lại máy.
+      </div>
+
+      <div class="parent-tabs">
+        <button type="button" id="tabBtnVideos" class="parent-tab-btn active" onclick="switchParentTab('videos')">📺 Video & Kênh</button>
+        <button type="button" id="tabBtnTimer" class="parent-tab-btn" onclick="switchParentTab('timer')">⏰ Hẹn giờ</button>
+        <button type="button" id="tabBtnPin" class="parent-tab-btn" onclick="switchParentTab('pin')">🔐 PIN & Sao lưu</button>
+      </div>
+
+      <!-- TAB 1: VIDEOS -->
+      <div id="parentTabVideos">
+        <div class="panel-card">
+          <h3 id="videoFormHeading" class="panel-title">➕ Thêm Video / Playlist YouTube</h3>
+          <form id="videoForm" onsubmit="handleSaveVideo(event)">
+            <input id="editVideoId" type="hidden" value="" />
+            <div class="form-group">
+              <label class="form-label" for="ytUrlInput">Link hoặc ID YouTube (Video / Shorts / Playlist)</label>
+              <div class="url-row">
+                <input id="ytUrlInput" type="text" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                       class="form-input" placeholder="Dán link YouTube vào đây..."
+                       oninput="handleUrlInputDebounced()" onpaste="handleUrlInputDebounced()" onchange="handleUrlInputDebounced()" required />
+                <button type="button" class="btn-secondary" onclick="pasteUrlFromClipboard()">📋 Dán link</button>
+                <button type="button" class="btn-teal" onclick="fetchYouTubeMeta(true)">🔍 Lấy tên gốc</button>
+              </div>
+              <div id="fetchStatus" class="fetch-status"></div>
+            </div>
+
+            <!-- Playlist auto-expand options (shown when a YouTube playlist URL is detected) -->
+            <div id="playlistExtractBox" class="playlist-extract-box hidden">
+              <label class="playlist-check-row">
+                <input id="extractPlaylistCheck" type="checkbox" checked onchange="syncSaveButtonLabel()" />
+                <span>
+                  📑 Tách playlist thành từng video riêng biệt
+                  <p id="playlistExtractHint" class="playlist-sub-note">Mỗi video trong playlist sẽ hiển thị thành một thẻ riêng như khi thêm từng link lẻ.</p>
+                </span>
+              </label>
+              <div id="playlistModeWrap">
+                <label class="form-label" for="playlistGroupMode" style="margin-bottom: 4px; color: #0F766E;">Cách gắn tên kênh / tab lọc:</label>
+                <select id="playlistGroupMode" class="playlist-mode-select">
+                  <option value="original">Giữ tên kênh gốc của từng video</option>
+                  <option value="group">Gom chung vào 1 tab theo ô Tên kênh bên dưới</option>
+                </select>
+              </div>
+              <div id="extractProgressWrap" class="extract-progress-wrap hidden">
+                <div class="extract-progress-track">
+                  <div id="extractProgressBar" class="extract-progress-bar"></div>
+                </div>
+                <div class="extract-progress-footer">
+                  <span id="extractProgressText">Đang đọc danh sách video...</span>
+                  <button type="button" class="btn-danger" style="min-height: 30px; padding: 4px 10px; font-size: 12px;" onclick="cancelPlaylistExtraction()">Dừng</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="titleFormGroup" class="form-group">
+              <label class="form-label" for="videoTitleInput">Tên video (tự động lấy từ link gốc)</label>
+              <input id="videoTitleInput" type="text" class="form-input" placeholder="Tự điền khi dán link hoặc tự đặt..." />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="videoChannelInput">Tên kênh / Nhóm lọc (tự động lấy từ kênh gốc)</label>
+              <input id="videoChannelInput" type="text" list="channelSuggestions" class="form-input" placeholder="Ví dụ: Super Simple Songs, CoComelon..." />
+              <datalist id="channelSuggestions"></datalist>
+            </div>
+
+            <div class="btn-row">
+              <button id="saveVideoBtn" type="submit" class="btn-primary">➕ Thêm vào danh sách</button>
+              <button id="cancelEditBtn" type="button" class="btn-secondary hidden" onclick="resetVideoForm()">Hủy sửa</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h3 id="manageListHeading" class="panel-title">📋 Danh sách đã phê duyệt (0)</h3>
+          <div id="manageVideoList" class="manage-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: TIMER -->
+      <div id="parentTabTimer" class="hidden">
+        <div class="panel-card">
+          <h3 class="panel-title">⏰ Bộ đếm giờ xem cho bé</h3>
+          <div class="timer-display-box">
+            <div id="parentTimerStateLabel" style="font-size: 13px; font-weight: 700; opacity: 0.85;">Sẵn sàng</div>
+            <div id="parentTimerDisplay" class="timer-big-num">30:00</div>
+            <div style="font-size: 12px; opacity: 0.78;">Khi hết giờ, màn hình tự khóa và cần mã PIN để mở lại</div>
+          </div>
+
+          <div class="preset-grid">
+            <button type="button" class="preset-btn" onclick="setTimerMinutes(15)">15p</button>
+            <button type="button" class="preset-btn" onclick="setTimerMinutes(30)">30p</button>
+            <button type="button" class="preset-btn" onclick="setTimerMinutes(45)">45p</button>
+            <button type="button" class="preset-btn" onclick="setTimerMinutes(60)">60p</button>
+          </div>
+
+          <div class="form-group" style="max-width: 460px; margin: 0 auto 18px auto; text-align: left;">
+            <label class="form-label" for="customTimerInput">Hoặc nhập / tăng giảm số phút (1 - 240)</label>
+            <div class="stepper-row">
+              <button type="button" class="stepper-btn" onclick="adjustTimerMinutes(-5)">-5p</button>
+              <button type="button" class="stepper-btn" onclick="adjustTimerMinutes(-1)">-1p</button>
+              <input id="customTimerInput" type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="240" class="form-input" value="30" />
+              <button type="button" class="stepper-btn" onclick="adjustTimerMinutes(1)">+1p</button>
+              <button type="button" class="stepper-btn" onclick="adjustTimerMinutes(5)">+5p</button>
+            </div>
+            <div style="margin-top: 10px; text-align: center;">
+              <button type="button" class="btn-teal" onclick="applyCustomTimer()">Áp dụng số phút</button>
+            </div>
+          </div>
+
+          <div class="btn-row" style="justify-content: center;">
+            <button id="toggleTimerRunBtn" type="button" class="btn-primary" onclick="toggleTimerRunning()">▶ Bắt đầu đếm</button>
+            <button type="button" class="btn-secondary" onclick="resetTimerToDefault()">↻ Đặt lại 30p</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: PIN & BACKUP -->
+      <div id="parentTabPin" class="hidden">
+        <div class="panel-card">
+          <h3 class="panel-title">🔐 Đổi mã PIN phụ huynh (4 chữ số)</h3>
+          <form onsubmit="handleChangePin(event)" style="max-width: 320px;">
+            <div class="form-group">
+              <label class="form-label" for="newPinInput">Mã PIN mới</label>
+              <input id="newPinInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" class="form-input" placeholder="Nhập 4 số..." required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="confirmPinInput">Nhập lại mã PIN mới</label>
+              <input id="confirmPinInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" class="form-input" placeholder="Xác nhận 4 số..." required />
+            </div>
+            <button type="submit" class="btn-primary">Cập nhật mã PIN</button>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="panel-title">💾 Sao lưu & Khôi phục dữ liệu</h3>
+          <p style="margin: 0 0 14px 0; font-size: 13px; color: var(--muted); line-height: 1.5;">
+            Xuất danh sách video và cài đặt ra tệp <code>.json</code> để chuyển sang iPad/iPhone khác hoặc phòng khi xóa dữ liệu trình duyệt.
+          </p>
+          <div class="btn-row">
+            <button type="button" class="btn-teal" onclick="exportBackup()">⬇ Xuất sao lưu (.json)</button>
+            <button type="button" class="btn-secondary" onclick="document.getElementById('importFileInput').click()">⬆ Nhập sao lưu (.json)</button>
+            <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+            <button type="button" class="btn-danger" onclick="askResetDefaults()" style="min-height: 46px; padding: 10px 14px; font-size: 14px;">Khôi phục mặc định</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PIN MODAL ==================== -->
+  <div id="pinModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Nhập mã PIN">
+    <div class="modal-card">
+      <div style="font-size: 38px; margin-bottom: 4px;">🔐</div>
+      <h3 id="pinModalTitle" style="margin: 0; font-size: 20px; font-weight: 900;">Nhập mã PIN Bố Mẹ</h3>
+      <p id="pinHintText" style="margin: 4px 0 0 0; font-size: 12px; color: var(--muted);">Mã PIN mặc định: <strong>1234</strong></p>
+      <div id="pinDots" class="pin-dots">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+      </div>
+      <div id="pinError" class="pin-error"></div>
+      <div class="keypad">
+        <button type="button" class="key-btn" onclick="pinInput('1')">1</button>
+        <button type="button" class="key-btn" onclick="pinInput('2')">2</button>
+        <button type="button" class="key-btn" onclick="pinInput('3')">3</button>
+        <button type="button" class="key-btn" onclick="pinInput('4')">4</button>
+        <button type="button" class="key-btn" onclick="pinInput('5')">5</button>
+        <button type="button" class="key-btn" onclick="pinInput('6')">6</button>
+        <button type="button" class="key-btn" onclick="pinInput('7')">7</button>
+        <button type="button" class="key-btn" onclick="pinInput('8')">8</button>
+        <button type="button" class="key-btn" onclick="pinInput('9')">9</button>
+        <button type="button" class="key-btn key-alt" onclick="closePinModal()">Hủy</button>
+        <button type="button" class="key-btn" onclick="pinInput('0')">0</button>
+        <button type="button" class="key-btn key-alt" onclick="pinBackspace()">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TIME UP OVERLAY ==================== -->
+  <div id="timeUpOverlay" class="hidden" role="alertdialog" aria-modal="true">
+    <div style="font-size: 68px;">🌙</div>
+    <h2 style="margin: 0; font-size: 28px; font-weight: 900;">Hết giờ xem rồi bé ơi!</h2>
+    <p style="margin: 0; max-width: 380px; font-size: 16px; opacity: 0.88; line-height: 1.5;">
+      Đến lúc cho đôi mắt nghỉ ngơi và chơi trò khác nhé. Hẹn gặp lại bé vào lần xem tiếp theo!
+    </p>
+    <button type="button" class="btn-primary" onclick="openPinModal('unlock')" style="margin-top: 8px; padding: 14px 26px; font-size: 16px;">
+      🔒 Bố Mẹ mở khóa
+    </button>
+  </div>
+
+  <!-- ==================== CONFIRM MODAL ==================== -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="confirmTitle" style="margin: 0 0 8px 0; font-size: 19px; font-weight: 900;">Xác nhận</h3>
+      <p id="confirmMessage" style="margin: 0 0 20px 0; font-size: 14px; color: var(--muted); line-height: 1.45;"></p>
+      <div class="btn-row" style="justify-content: center;">
+        <button type="button" class="btn-secondary" onclick="closeConfirmModal()">Hủy</button>
+        <button id="confirmOkBtn" type="button" class="btn-danger" style="min-height: 46px; padding: 10px 20px; font-size: 14px;">Đồng ý</button>
+      </div>
+  <!-- ==================== HIDDEN YT PLAYLIST EXTRACTOR HOST ==================== -->
+  <div id="ytExtractorHost" aria-hidden="true" style="position:fixed; left:-9999px; top:-9999px; width:200px; height:200px; opacity:0.01; pointer-events:none; overflow:hidden;"></div>
+
+  <!-- ==================== TOAST ==================== -->
+  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    // ==================== CONSTANTS & DEFAULT DATA ====================
+    const STORAGE_KEY = 'kenh_be_xem_state';
+    const DEFAULT_PIN = '1234';
+    const DEFAULT_TIMER_MINUTES = 30;
+    const FALLBACK_THUMB = 'https://placehold.co/640x360/FF6B6B/FFFFFF?text=VIDEO';
+
+    const DEFAULT_VIDEOS = [
+      {
+        id: 'sample-1',
+        type: 'video',
+        ytId: 'e_04ZrNroTo',
+        url: 'https://www.youtube.com/watch?v=e_04ZrNroTo',
+        title: 'Wheels on the Bus | CoComelon Nursery Rhymes & Kids Songs',
+        channel: 'CoComelon'
+      },
+      {
+        id: 'sample-2',
+        type: 'video',
+        ytId: 'tVlcKp3bWH8',
+        url: 'https://www.youtube.com/watch?v=tVlcKp3bWH8',
+        title: 'Hello! | Super Simple Songs',
+        channel: 'Super Simple Songs'
+      },
+      {
+        id: 'sample-3',
+        type: 'video',
+        ytId: 'XqZsoesa55w',
+        url: 'https://www.youtube.com/watch?v=XqZsoesa55w',
+        title: 'Baby Shark Dance | #babyshark Most Viewed Video',
+        channel: 'Pinkfong Baby Shark'
+      }
+    ];
+
+    const QUALITY_LABELS = {
+      highres: '4K',
+      hd2160: '2160p',
+      hd1440: '1440p',
+      hd1080: '1080p',
+      hd720: '720p',
+      large: '480p',
+      medium: '360p',
+      small: '240p',
+      tiny: '144p',
+      default: 'Tự động'
+    };
+
+    const FALLBACK_QUALITIES = ['hd1080', 'hd720', 'large', 'medium', 'small'];
+
+    // ==================== STATE ====================
+    let state = loadState();
+    let activeChannel = 'ALL';
+    let currentPlayingItem = null;
+    let isLooping = false;
+    let isSubtitlesOn = false;
+    let selectedQuality = 'default';
+    let isQualityMenuOpen = false;
+    let isScrubbing = false;
+    let isHudVisible = true;
+    let hudHideTimer = null;
+    let seekPollInterval = null;
+    let ytApiReady = false;
+    let ytApiScriptInjected = false;
+    let ytApiWaiters = [];
+    let ytPlayer = null;
+    let pendingOpenItem = null;
+    let ytApiWaitTimer = null;
+    let timerTickInterval = null;
+    let urlDebounceTimer = null;
+    let lastAutoFetchedId = '';
+    let lastDetectedListId = '';
+    let isExtractingPlaylist = false;
+    let extractCancelled = false;
+    let activeExtractorPlayer = null;
+    let pinPurpose = 'parent';
+    let enteredPin = '';
+    let isCheckingPin = false;
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    // ==================== GENERATE 180x180 PNG APPLE TOUCH ICON ====================
+    (function generateAppleTouchIcon() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Warm coral-orange gradient background
+        const grad = ctx.createLinearGradient(0, 0, 180, 180);
+        grad.addColorStop(0, '#FF6B6B');
+        grad.addColorStop(1, '#FF8E53');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 180, 180);
+
+        // Cream TV rounded rectangle
+        ctx.fillStyle = '#FFF8F0';
+        const x = 28, y = 44, w = 124, h = 92, r = 24;
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Play triangle
+        ctx.fillStyle = '#FF6B6B';
+        ctx.beginPath();
+        ctx.moveTo(76, 67);
+        ctx.lineTo(76, 113);
+        ctx.lineTo(116, 90);
+        ctx.closePath();
+        ctx.fill();
+
+        const pngUrl = canvas.toDataURL('image/png');
+        const link = document.getElementById('appleTouchIconLink');
+        if (link && pngUrl) link.href = pngUrl;
+      } catch (e) {
+        // Keep SVG fallback
+      }
+    })();
+
+    // ==================== STORAGE HELPERS ====================
+    function createDefaultState() {
+      return {
+        pin: DEFAULT_PIN,
+        videos: DEFAULT_VIDEOS.map(function (v) { return Object.assign({}, v); }),
+        timer: {
+          defaultMinutes: DEFAULT_TIMER_MINUTES,
+          remainingSeconds: DEFAULT_TIMER_MINUTES * 60,
+          isRunning: false,
+          isLocked: false
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = createDefaultState();
+
+        const videos = Array.isArray(parsed.videos)
+          ? parsed.videos.filter(function (v) { return v && typeof v.ytId === 'string' && v.ytId.length > 0; })
+          : def.videos;
+
+        const pin = (typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin)) ? parsed.pin : def.pin;
+        const t = parsed.timer || {};
+        const defaultMinutes = (typeof t.defaultMinutes === 'number' && t.defaultMinutes >= 1 && t.defaultMinutes <= 240)
+          ? Math.floor(t.defaultMinutes)
+          : DEFAULT_TIMER_MINUTES;
+        const remainingSeconds = (typeof t.remainingSeconds === 'number' && t.remainingSeconds >= 0)
+          ? Math.floor(t.remainingSeconds)
+          : defaultMinutes * 60;
+
+        return {
+          pin: pin,
+          videos: videos,
+          timer: {
+            defaultMinutes: defaultMinutes,
+            remainingSeconds: remainingSeconds,
+            isRunning: Boolean(t.isRunning) && remainingSeconds > 0 && !t.isLocked,
+            isLocked: Boolean(t.isLocked) || remainingSeconds <= 0
+          }
+        };
+      } catch (e) {
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    // ==================== UTILITIES ====================
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = function (n) { return n < 10 ? '0' + n : String(n); };
+      if (h > 0) return h + ':' + pad(m) + ':' + pad(r);
+      return pad(m) + ':' + pad(r);
+    }
+
+    function showToast(msg, type) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = type ? type : '';
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    function parseYouTubeUrl(input) {
+      const raw = String(input || '').trim();
+      if (!raw) return null;
+
+      // Raw 11-char video ID
+      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) {
+        return {
+          type: 'video',
+          ytId: raw,
+          listId: '',
+          url: 'https://www.youtube.com/watch?v=' + raw
+        };
+      }
+
+      // Raw playlist ID (PL..., UU..., OLAK5uy_..., FL...)
+      if (/^(PL|UU|OLAK5uy_|FL|RD)[a-zA-Z0-9_-]{10,}$/.test(raw)) {
+        return {
+          type: 'playlist',
+          ytId: raw,
+          listId: raw,
+          url: 'https://www.youtube.com/playlist?list=' + raw
+        };
+      }
+
+      let urlStr = raw;
+      if (!/^https?:\/\//i.test(urlStr)) {
+        urlStr = 'https://' + urlStr;
+      }
+
+      try {
+        const u = new URL(urlStr);
+        const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+        const isYtHost = host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com' || host === 'youtu.be' || host === 'youtube-nocookie.com';
+        if (!isYtHost) return null;
+
+        const listId = (u.searchParams.get('list') || '').trim();
+        const vParam = (u.searchParams.get('v') || '').trim();
+
+        // Pure playlist URL
+        if (listId && (u.pathname.indexOf('/playlist') === 0 || !vParam)) {
+          if (host === 'youtu.be' && u.pathname.length > 1) {
+            const shortId = u.pathname.slice(1).split('/')[0];
+            if (/^[a-zA-Z0-9_-]{11}$/.test(shortId)) {
+              return {
+                type: 'video',
+                ytId: shortId,
+                listId: listId,
+                url: 'https://www.youtube.com/watch?v=' + shortId
+              };
+            }
+          }
+          return {
+            type: 'playlist',
+            ytId: listId,
+            listId: listId,
+            url: 'https://www.youtube.com/playlist?list=' + listId
+          };
+        }
+
+        // Standard watch?v= (may also contain &list=...)
+        if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) {
+          return {
+            type: 'video',
+            ytId: vParam,
+            listId: listId,
+            url: 'https://www.youtube.com/watch?v=' + vParam
+          };
+        }
+
+        // youtu.be/<id>
+        if (host === 'youtu.be') {
+          const id = u.pathname.replace(/^\//, '').split('/')[0];
+          if (/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+            return {
+              type: 'video',
+              ytId: id,
+              listId: listId,
+              url: 'https://www.youtube.com/watch?v=' + id
+            };
+          }
+        }
+
+        // /shorts/<id>, /embed/<id>, /live/<id>
+        const pathMatch = u.pathname.match(/^\/(shorts|embed|live|v)\/([a-zA-Z0-9_-]{11})/);
+        if (pathMatch) {
+          return {
+            type: 'video',
+            ytId: pathMatch[2],
+            listId: listId,
+            url: 'https://www.youtube.com/watch?v=' + pathMatch[2]
+          };
+        }
+      } catch (e) {
+        return null;
+      }
+      return null;
+    }
+
+    function getThumbnailUrl(item) {
+      if (!item) return FALLBACK_THUMB;
+      if (item.thumb) return item.thumb;
+      if (item.type === 'video' && item.ytId) {
+        return 'https://i.ytimg.com/vi/' + encodeURIComponent(item.ytId) + '/hqdefault.jpg';
+      }
+      return 'https://placehold.co/640x360/4ECDC4/FFFFFF?text=PLAYLIST';
+    }
+
+    function getUniqueChannels() {
+      const seen = {};
+      const list = [];
+      state.videos.forEach(function (v) {
+        const ch = (v.channel || 'Khác').trim() || 'Khác';
+        if (!seen[ch]) {
+          seen[ch] = true;
+          list.push(ch);
+        }
+      });
+      return list;
+    }
+
+    function getFilteredVideos() {
+      if (activeChannel === 'ALL') return state.videos;
+      return state.videos.filter(function (v) {
+        return ((v.channel || 'Khác').trim() || 'Khác') === activeChannel;
+      });
+    }
+
+    // ==================== RENDER KID VIEW ====================
+    function renderKidView() {
+      const tabsEl = document.getElementById('channelTabs');
+      const gridEl = document.getElementById('videoGrid');
+      const emptyEl = document.getElementById('kidEmptyState');
+      if (!tabsEl || !gridEl || !emptyEl) return;
+
+      const channels = getUniqueChannels();
+      if (activeChannel !== 'ALL' && channels.indexOf(activeChannel) === -1) {
+        activeChannel = 'ALL';
+      }
+
+      // Render channel filter pills
+      tabsEl.innerHTML = '';
+      if (state.videos.length > 0) {
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'channel-tab' + (activeChannel === 'ALL' ? ' active' : '');
+        allBtn.textContent = '🌟 Tất cả (' + state.videos.length + ')';
+        allBtn.onclick = function () {
+          activeChannel = 'ALL';
+          renderKidView();
+        };
+        tabsEl.appendChild(allBtn);
+
+        channels.forEach(function (ch) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'channel-tab' + (activeChannel === ch ? ' active' : '');
+          btn.textContent = '📺 ' + ch;
+          btn.onclick = function () {
+            activeChannel = ch;
+            renderKidView();
+          };
+          tabsEl.appendChild(btn);
+        });
+      }
+
+      // Render video cards
+      const list = getFilteredVideos();
+      gridEl.innerHTML = '';
+
+      if (list.length === 0) {
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      list.forEach(function (item) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'video-card';
+        card.onclick = function () { openPlayer(item); };
+
+        const badgeHtml = item.type === 'playlist' ? '<span class="type-badge">📑 Playlist</span>' : '';
+        const thumbUrl = getThumbnailUrl(item);
+
+        card.innerHTML =
+          '<div class="thumb-wrap">' +
+            '<img src="' + escapeHtml(thumbUrl) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" onerror="this.onerror=null;this.src=\'' + FALLBACK_THUMB + '\';" />' +
+            badgeHtml +
+            '<div class="play-bubble">' +
+              '<div class="play-bubble-circle">' +
+                '<svg width="28" height="28" fill="currentColor" viewBox="0 0 24 24" style="margin-left:3px;"><path d="M8 5v14l11-7z"/></svg>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="card-body">' +
+            '<h3 class="card-title">' + escapeHtml(item.title || 'Video cho bé') + '</h3>' +
+            '<p class="card-channel">📺 ' + escapeHtml(item.channel || 'Khác') + '</p>' +
+          '</div>';
+
+        gridEl.appendChild(card);
+      });
+    }
+
+    // ==================== YOUTUBE IFRAME API & FULLSCREEN PLAYER ====================
+    function ensureYouTubeApiLoaded() {
+      if (ytApiReady) return;
+      if (window.YT && window.YT.Player) {
+        ytApiReady = true;
+        return;
+      }
+      if (ytApiScriptInjected) return;
+      ytApiScriptInjected = true;
+      try {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        document.head.appendChild(tag);
+      } catch (e) {}
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytApiReady = true;
+      clearTimeout(ytApiWaitTimer);
+      while (ytApiWaiters.length > 0) {
+        const fn = ytApiWaiters.shift();
+        try { fn(); } catch (e) {}
+      }
+      if (pendingOpenItem) {
+        const item = pendingOpenItem;
+        pendingOpenItem = null;
+        mountYouTubePlayer(item);
+      }
+    };
+
+    function waitForYouTubeApi(timeoutMs) {
+      return new Promise(function (resolve, reject) {
+        if (ytApiReady || (window.YT && window.YT.Player)) {
+          ytApiReady = true;
+          resolve();
+          return;
+        }
+        ensureYouTubeApiLoaded();
+        let done = false;
+        const timer = setTimeout(function () {
+          if (done) return;
+          done = true;
+          reject(new Error('Không thể tải YouTube API. Vui lòng kiểm tra kết nối mạng.'));
+        }, timeoutMs || 9000);
+
+        ytApiWaiters.push(function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }
+
+    function openPlayer(item) {
+      if (!item) return;
+      if (state.timer.isLocked || state.timer.remainingSeconds <= 0) {
+        showTimeUpOverlay();
+        return;
+      }
+
+      currentPlayingItem = item;
+      document.documentElement.classList.add('player-open');
+      document.body.classList.add('player-open');
+      const themeMeta = document.getElementById('themeColorMeta');
+      if (themeMeta) themeMeta.setAttribute('content', '#000000');
+
+      document.getElementById('hudVideoTitle').textContent = item.title || 'Đang phát video';
+      document.getElementById('playerModal').classList.remove('hidden');
+      document.getElementById('pausedOverlay').classList.add('hidden');
+      document.getElementById('playerErrorOverlay').classList.add('hidden');
+      document.getElementById('loopBtn').classList.toggle('active', isLooping);
+      closeQualityMenu();
+      updateSubtitleBtn();
+      updateQualityBtn();
+      updateVolumeIcon(false);
+      updatePlayPauseIcon(true);
+      resetSeekUI();
+
+      // Auto-start watch timer when kid starts watching
+      if (!state.timer.isRunning && state.timer.remainingSeconds > 0 && !state.timer.isLocked) {
+        state.timer.isRunning = true;
+        saveState();
+      }
+
+      showPlayerHud(true);
+      updateTimerUI();
+
+      ensureYouTubeApiLoaded();
+      if (!ytApiReady && !(window.YT && window.YT.Player)) {
+        pendingOpenItem = item;
+        clearTimeout(ytApiWaitTimer);
+        ytApiWaitTimer = setTimeout(function () {
+          if (pendingOpenItem && !ytApiReady) {
+            showPlayerError('Không thể kết nối trình phát YouTube. Vui lòng kiểm tra kết nối mạng Wi-Fi rồi thử lại.');
+          }
+        }, 9000);
+        return;
+      }
+
+      ytApiReady = true;
+      mountYouTubePlayer(item);
+    }
+
+    function mountYouTubePlayer(item) {
+      destroyYouTubePlayer();
+      const container = document.getElementById('ytPlayerContainer');
+      if (!container) return;
+      container.innerHTML = '<div id="ytPlayerMount"></div>';
+
+      const playerVars = {
+        autoplay: 1,
+        cc_load_policy: isSubtitlesOn ? 1 : 0,
+        controls: 0,
+        disablekb: 1,
+        fs: 0,
+        iv_load_policy: 3,
+        modestbranding: 1,
+        playsinline: 1,
+        rel: 0
+      };
+
+      if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+        playerVars.origin = window.location.origin;
+      }
+
+      if (item.type === 'playlist') {
+        playerVars.listType = 'playlist';
+        playerVars.list = item.ytId;
+      }
+
+      const config = {
+        width: '100%',
+        height: '100%',
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: playerVars,
+        events: {
+          onReady: onPlayerReady,
+          onStateChange: onPlayerStateChange,
+          onError: onPlayerError
+        }
+      };
+
+      if (item.type !== 'playlist') {
+        config.videoId = item.ytId;
+      }
+
+      try {
+        ytPlayer = new YT.Player('ytPlayerMount', config);
+      } catch (e) {
+        showPlayerError('Không thể khởi tạo trình phát video trên trình duyệt này.');
+      }
+    }
+
+    function destroyYouTubePlayer() {
+      clearInterval(seekPollInterval);
+      if (ytPlayer) {
+        try {
+          if (typeof ytPlayer.destroy === 'function') ytPlayer.destroy();
+        } catch (e) {}
+        ytPlayer = null;
+      }
+    }
+
+    function showPlayerError(message) {
+      const msgEl = document.getElementById('playerErrorMsg');
+      if (msgEl) msgEl.textContent = message;
+      const nextBtn = document.getElementById('playerErrorNextBtn');
+      if (nextBtn) {
+        const canSkip = currentPlayingItem && (currentPlayingItem.type === 'playlist' || getFilteredVideos().length > 1);
+        nextBtn.classList.toggle('hidden', !canSkip);
+      }
+      document.getElementById('playerErrorOverlay').classList.remove('hidden');
+      showPlayerHud(false);
+    }
+
+    function onPlayerError(event) {
+      const code = event ? event.data : 0;
+      let msg = 'Video tạm thời không phát được. Bố mẹ thử kiểm tra lại link hoặc mạng nhé.';
+      if (code === 101 || code === 150 || code === 153) {
+        msg = 'Chủ kênh YouTube đã tắt quyền phát nhúng cho video này. Bố mẹ có thể chọn một video khác cùng chủ đề nhé.';
+      } else if (code === 100) {
+        msg = 'Video này đã bị xóa hoặc đang đặt ở chế độ riêng tư trên YouTube.';
+      } else if (code === 2) {
+        msg = 'Đường dẫn hoặc mã ID video YouTube không hợp lệ.';
+      }
+      showPlayerError(msg);
+    }
+
+    function onPlayerReady(event) {
+      document.getElementById('playerErrorOverlay').classList.add('hidden');
+      try {
+        event.target.unMute();
+        event.target.setVolume(100);
+        applyPreferredQuality();
+        applySubtitleState(false);
+        event.target.playVideo();
+      } catch (e) {}
+      startSeekPolling();
+      resetHudAutoHide();
+    }
+
+    function onPlayerStateChange(event) {
+      const pausedOverlay = document.getElementById('pausedOverlay');
+      if (event.data === YT.PlayerState.PLAYING) {
+        document.getElementById('playerErrorOverlay').classList.add('hidden');
+        pausedOverlay.classList.add('hidden');
+        updatePlayPauseIcon(true);
+        applyPreferredQuality();
+        updateQualityBtn();
+        resetHudAutoHide();
+      } else if (event.data === YT.PlayerState.PAUSED) {
+        pausedOverlay.classList.remove('hidden');
+        updatePlayPauseIcon(false);
+        showPlayerHud(false);
+      } else if (event.data === YT.PlayerState.ENDED) {
+        if (isLooping && ytPlayer) {
+          try {
+            ytPlayer.seekTo(0, true);
+            ytPlayer.playVideo();
+          } catch (e) {}
+        } else if (currentPlayingItem && currentPlayingItem.type !== 'playlist') {
+          const list = getFilteredVideos();
+          if (list.length > 1) {
+            nextVideo();
+          } else {
+            pausedOverlay.classList.remove('hidden');
+            updatePlayPauseIcon(false);
+            showPlayerHud(false);
+          }
+        }
+      }
+    }
+
+    function closePlayer() {
+      pendingOpenItem = null;
+      closeQualityMenu();
+      clearTimeout(hudHideTimer);
+      clearTimeout(ytApiWaitTimer);
+      clearInterval(seekPollInterval);
+      destroyYouTubePlayer();
+
+      document.getElementById('playerModal').classList.add('hidden');
+      document.getElementById('pausedOverlay').classList.add('hidden');
+      document.getElementById('playerErrorOverlay').classList.add('hidden');
+      document.documentElement.classList.remove('player-open');
+      document.body.classList.remove('player-open');
+      const themeMeta = document.getElementById('themeColorMeta');
+      if (themeMeta) themeMeta.setAttribute('content', '#FF6B6B');
+      currentPlayingItem = null;
+    }
+
+    // ==================== PLAYER CONTROLS ====================
+    function updatePlayPauseIcon(isPlaying) {
+      const icon = document.getElementById('playPauseIcon');
+      if (!icon) return;
+      if (isPlaying) {
+        icon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+      } else {
+        icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      }
+    }
+
+    function togglePlayPause() {
+      if (!ytPlayer) return;
+      closeQualityMenu();
+      try {
+        const st = ytPlayer.getPlayerState();
+        if (st === YT.PlayerState.PLAYING) {
+          ytPlayer.pauseVideo();
+        } else {
+          ytPlayer.playVideo();
+        }
+      } catch (e) {}
+    }
+
+    function skipSeconds(delta) {
+      if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+      closeQualityMenu();
+      try {
+        const cur = ytPlayer.getCurrentTime() || 0;
+        const dur = ytPlayer.getDuration() || 0;
+        const target = Math.max(0, dur > 0 ? Math.min(dur, cur + delta) : cur + delta);
+        ytPlayer.seekTo(target, true);
+        updateSeekDisplay(target, dur);
+        resetHudAutoHide();
+      } catch (e) {}
+    }
+
+    function prevVideo() {
+      closeQualityMenu();
+      if (!currentPlayingItem) return;
+      if (currentPlayingItem.type === 'playlist' && ytPlayer && typeof ytPlayer.previousVideo === 'function') {
+        try {
+          ytPlayer.previousVideo();
+          resetSeekUI();
+          resetHudAutoHide();
+          return;
+        } catch (e) {}
+      }
+      const list = getFilteredVideos();
+      if (list.length <= 1) {
+        skipSeconds(-99999);
+        return;
+      }
+      const idx = list.findIndex(function (v) { return v.id === currentPlayingItem.id; });
+      const prevIdx = idx <= 0 ? list.length - 1 : idx - 1;
+      openPlayer(list[prevIdx]);
+    }
+
+    function nextVideo() {
+      closeQualityMenu();
+      if (!currentPlayingItem) return;
+      if (currentPlayingItem.type === 'playlist' && ytPlayer && typeof ytPlayer.nextVideo === 'function') {
+        try {
+          ytPlayer.nextVideo();
+          resetSeekUI();
+          resetHudAutoHide();
+          return;
+        } catch (e) {}
+      }
+      const list = getFilteredVideos();
+      if (list.length <= 1) {
+        skipSeconds(-99999);
+        return;
+      }
+      const idx = list.findIndex(function (v) { return v.id === currentPlayingItem.id; });
+      const nextIdx = (idx < 0 || idx >= list.length - 1) ? 0 : idx + 1;
+      openPlayer(list[nextIdx]);
+    }
+
+    function toggleLoop() {
+      isLooping = !isLooping;
+      document.getElementById('loopBtn').classList.toggle('active', isLooping);
+      showToast(isLooping ? '🔁 Đã bật lặp lại video' : 'Đã tắt lặp lại video');
+      resetHudAutoHide();
+    }
+
+    // ==================== SUBTITLES (CC) CONTROLS ====================
+    function updateSubtitleBtn() {
+      const btn = document.getElementById('ccBtn');
+      if (btn) btn.classList.toggle('active', isSubtitlesOn);
+    }
+
+    function applySubtitleState(showFeedback) {
+      if (!ytPlayer) return;
+      try {
+        if (isSubtitlesOn) {
+          if (typeof ytPlayer.loadModule === 'function') {
+            ytPlayer.loadModule('captions');
+            ytPlayer.loadModule('cc');
+          }
+          setTimeout(function () {
+            if (!ytPlayer || !isSubtitlesOn) return;
+            try {
+              const modNames = ['captions', 'cc'];
+              let appliedTrack = null;
+              for (let i = 0; i < modNames.length; i++) {
+                const mod = modNames[i];
+                if (typeof ytPlayer.getOption === 'function') {
+                  const tracks = ytPlayer.getOption(mod, 'tracklist');
+                  if (Array.isArray(tracks) && tracks.length > 0) {
+                    appliedTrack =
+                      tracks.find(function (t) { return t && t.languageCode && t.languageCode.indexOf('vi') === 0; }) ||
+                      tracks.find(function (t) { return t && t.languageCode && t.languageCode.indexOf('en') === 0; }) ||
+                      tracks[0];
+                    if (typeof ytPlayer.setOption === 'function') {
+                      ytPlayer.setOption(mod, 'track', appliedTrack);
+                    }
+                    break;
+                  }
+                }
+              }
+              if (showFeedback) {
+                if (appliedTrack) {
+                  const langLabel = appliedTrack.displayName || appliedTrack.languageName || appliedTrack.languageCode || '';
+                  showToast('💬 Đã bật phụ đề' + (langLabel ? ' (' + langLabel + ')' : ''), 'success');
+                } else {
+                  showToast('💬 Đã bật phụ đề (nếu video có hỗ trợ)');
+                }
+              }
+            } catch (e) {}
+          }, 240);
+        } else {
+          if (typeof ytPlayer.setOption === 'function') {
+            ytPlayer.setOption('captions', 'track', {});
+            ytPlayer.setOption('cc', 'track', {});
+          }
+          if (typeof ytPlayer.unloadModule === 'function') {
+            ytPlayer.unloadModule('captions');
+            ytPlayer.unloadModule('cc');
+          }
+          if (showFeedback) {
+            showToast('💬 Đã tắt phụ đề');
+          }
+        }
+      } catch (e) {
+        if (showFeedback) {
+          showToast(isSubtitlesOn ? '💬 Đã bật phụ đề' : '💬 Đã tắt phụ đề');
+        }
+      }
+    }
+
+    function toggleSubtitles() {
+      isSubtitlesOn = !isSubtitlesOn;
+      updateSubtitleBtn();
+      applySubtitleState(true);
+      resetHudAutoHide();
+    }
+
+    // ==================== VIDEO QUALITY CONTROLS ====================
+    function formatQualityShort(q) {
+      if (!q || q === 'default' || q === 'auto' || q === 'unknown') return 'Auto';
+      return QUALITY_LABELS[q] || q;
+    }
+
+    function updateQualityBtn() {
+      const labelEl = document.getElementById('qualityLabel');
+      const btn = document.getElementById('qualityBtn');
+      if (!labelEl) return;
+      if (selectedQuality !== 'default') {
+        labelEl.textContent = formatQualityShort(selectedQuality);
+        if (btn) btn.classList.add('active');
+      } else {
+        let actual = '';
+        try {
+          if (ytPlayer && typeof ytPlayer.getPlaybackQuality === 'function') {
+            actual = ytPlayer.getPlaybackQuality();
+          }
+        } catch (e) {}
+        labelEl.textContent = actual && QUALITY_LABELS[actual] ? QUALITY_LABELS[actual] : 'Auto';
+        if (btn) btn.classList.remove('active');
+      }
+    }
+
+    function applyPreferredQuality() {
+      if (!ytPlayer) return;
+      try {
+        if (typeof ytPlayer.setPlaybackQualityRange === 'function') {
+          ytPlayer.setPlaybackQualityRange(selectedQuality, selectedQuality);
+        }
+        if (typeof ytPlayer.setPlaybackQuality === 'function') {
+          ytPlayer.setPlaybackQuality(selectedQuality);
+        }
+      } catch (e) {}
+    }
+
+    function renderQualityMenu() {
+      const menu = document.getElementById('qualityMenu');
+      if (!menu) return;
+
+      let levels = [];
+      try {
+        if (ytPlayer && typeof ytPlayer.getAvailableQualityLevels === 'function') {
+          const rawLevels = ytPlayer.getAvailableQualityLevels();
+          if (Array.isArray(rawLevels) && rawLevels.length > 0) {
+            levels = rawLevels.filter(function (q) { return q && q !== 'auto'; });
+          }
+        }
+      } catch (e) {}
+
+      if (levels.length === 0) {
+        levels = FALLBACK_QUALITIES.slice();
+      }
+      if (levels.indexOf('default') === -1) {
+        levels.push('default');
+      }
+
+      menu.innerHTML = '<div class="quality-menu-title">Độ phân giải</div>';
+      levels.forEach(function (q) {
+        const opt = document.createElement('button');
+        opt.type = 'button';
+        opt.className = 'quality-option' + (selectedQuality === q ? ' active' : '');
+        const label = QUALITY_LABELS[q] || q;
+        opt.innerHTML = '<span>' + escapeHtml(label) + '</span><span>' + (selectedQuality === q ? '✓' : '') + '</span>';
+        opt.onclick = function (e) {
+          e.stopPropagation();
+          selectQuality(q);
+        };
+        menu.appendChild(opt);
+      });
+    }
+
+    function toggleQualityMenu() {
+      const menu = document.getElementById('qualityMenu');
+      if (!menu) return;
+      if (isQualityMenuOpen) {
+        closeQualityMenu();
+        resetHudAutoHide();
+      } else {
+        renderQualityMenu();
+        menu.classList.remove('hidden');
+        isQualityMenuOpen = true;
+        clearTimeout(hudHideTimer);
+      }
+    }
+
+    function closeQualityMenu() {
+      const menu = document.getElementById('qualityMenu');
+      if (menu) menu.classList.add('hidden');
+      isQualityMenuOpen = false;
+    }
+
+    function selectQuality(q) {
+      selectedQuality = q || 'default';
+      applyPreferredQuality();
+      updateQualityBtn();
+      closeQualityMenu();
+      const label = QUALITY_LABELS[selectedQuality] || selectedQuality;
+      showToast('🎞 Độ phân giải: ' + label, 'success');
+      resetHudAutoHide();
+    }
+
+    // ==================== MUTE / UNMUTE ====================
+    function updateVolumeIcon(muted) {
+      const icon = document.getElementById('muteIcon');
+      const btn = document.getElementById('muteBtn');
+      if (btn) btn.classList.toggle('active', Boolean(muted));
+      if (!icon) return;
+      if (muted) {
+        icon.innerHTML =
+          '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+          '<line x1="23" y1="9" x2="17" y2="15"></line>' +
+          '<line x1="17" y1="9" x2="23" y2="15"></line>';
+      } else {
+        icon.innerHTML =
+          '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>' +
+          '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>' +
+          '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+      }
+    }
+
+    function toggleMute() {
+      if (!ytPlayer) return;
+      try {
+        if (typeof ytPlayer.isMuted === 'function' && ytPlayer.isMuted()) {
+          ytPlayer.unMute();
+          updateVolumeIcon(false);
+        } else {
+          ytPlayer.mute();
+          updateVolumeIcon(true);
+        }
+      } catch (e) {}
+      resetHudAutoHide();
+    }
+
+    // ==================== HUD AUTO-HIDE & SEEK BAR ====================
+    function showPlayerHud(autoHide) {
+      const topHud = document.getElementById('playerTopHud');
+      const bottomHud = document.getElementById('playerBottomHud');
+      if (topHud) topHud.classList.remove('hud-hidden');
+      if (bottomHud) bottomHud.classList.remove('hud-hidden');
+      isHudVisible = true;
+      clearTimeout(hudHideTimer);
+      if (autoHide && !isQualityMenuOpen) {
+        hudHideTimer = setTimeout(function () {
+          if (isQualityMenuOpen) return;
+          if (topHud) topHud.classList.add('hud-hidden');
+          if (bottomHud) bottomHud.classList.add('hud-hidden');
+          closeQualityMenu();
+          isHudVisible = false;
+        }, 3500);
+      }
+    }
+
+    function resetHudAutoHide() {
+      let playing = false;
+      try {
+        playing = ytPlayer && ytPlayer.getPlayerState && ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
+      } catch (e) {}
+      showPlayerHud(playing);
+    }
+
+    function toggleHudOnTap() {
+      if (isQualityMenuOpen) {
+        closeQualityMenu();
+        resetHudAutoHide();
+        return;
+      }
+      const topHud = document.getElementById('playerTopHud');
+      const bottomHud = document.getElementById('playerBottomHud');
+      if (isHudVisible) {
+        if (topHud) topHud.classList.add('hud-hidden');
+        if (bottomHud) bottomHud.classList.add('hud-hidden');
+        closeQualityMenu();
+        isHudVisible = false;
+        clearTimeout(hudHideTimer);
+      } else {
+        resetHudAutoHide();
+      }
+    }
+
+    function resetSeekUI() {
+      const slider = document.getElementById('seekSlider');
+      if (slider) {
+        slider.max = 100;
+        slider.value = 0;
+      }
+      document.getElementById('seekCurrentTime').textContent = '00:00';
+      document.getElementById('seekDurationTime').textContent = '00:00';
+    }
+
+    function updateSeekDisplay(cur, dur) {
+      const slider = document.getElementById('seekSlider');
+      if (!slider) return;
+      const safeDur = dur > 0 ? dur : 0;
+      const safeCur = Math.max(0, Math.min(safeDur || cur, cur));
+      if (safeDur > 0) {
+        slider.max = Math.floor(safeDur);
+        slider.value = Math.floor(safeCur);
+      }
+      document.getElementById('seekCurrentTime').textContent = formatTime(safeCur);
+      document.getElementById('seekDurationTime').textContent = formatTime(safeDur);
+    }
+
+    function startSeekPolling() {
+      clearInterval(seekPollInterval);
+      seekPollInterval = setInterval(function () {
+        if (!ytPlayer || isScrubbing) return;
+        try {
+          const cur = typeof ytPlayer.getCurrentTime === 'function' ? ytPlayer.getCurrentTime() : 0;
+          const dur = typeof ytPlayer.getDuration === 'function' ? ytPlayer.getDuration() : 0;
+          updateSeekDisplay(cur, dur);
+          if (selectedQuality === 'default') updateQualityBtn();
+        } catch (e) {}
+      }, 500);
+    }
+
+    function handleSeekInput(val) {
+      isScrubbing = true;
+      closeQualityMenu();
+      document.getElementById('seekCurrentTime').textContent = formatTime(parseFloat(val) || 0);
+      clearTimeout(hudHideTimer);
+    }
+
+    function handleSeekCommit(val) {
+      isScrubbing = false;
+      if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        try {
+          ytPlayer.seekTo(parseFloat(val) || 0, true);
+        } catch (e) {}
+      }
+      resetHudAutoHide();
+    }
+
+    // ==================== WATCH TIMER ====================
+    function updateTimerUI() {
+      const sec = Math.max(0, state.timer.remainingSeconds);
+      const formatted = formatTime(sec);
+      const labelText = '⏰ ' + formatted;
+
+      const pills = [
+        document.getElementById('kidTimerPill'),
+        document.getElementById('hudTimerPill')
+      ];
+
+      pills.forEach(function (pill) {
+        if (!pill) return;
+        pill.textContent = labelText;
+        pill.classList.remove('warning', 'danger');
+        if (sec <= 60) {
+          pill.classList.add('danger');
+        } else if (sec <= 120) {
+          pill.classList.add('warning');
+        }
+      });
+
+      const parentDisp = document.getElementById('parentTimerDisplay');
+      const parentState = document.getElementById('parentTimerStateLabel');
+      const toggleBtn = document.getElementById('toggleTimerRunBtn');
+      const customInp = document.getElementById('customTimerInput');
+
+      if (parentDisp) parentDisp.textContent = formatted;
+      if (parentState) {
+        if (state.timer.isLocked || sec <= 0) {
+          parentState.textContent = '🔒 Đã hết giờ (Đang khóa)';
+        } else if (state.timer.isRunning) {
+          parentState.textContent = '▶ Đang đếm ngược';
+        } else {
+          parentState.textContent = '⏸ Đang tạm dừng';
+        }
+      }
+      if (toggleBtn) {
+        toggleBtn.textContent = state.timer.isRunning ? '⏸ Tạm dừng đếm' : '▶ Bắt đầu đếm';
+      }
+      if (customInp && document.activeElement !== customInp) {
+        customInp.value = Math.max(1, Math.ceil(sec / 60));
+      }
+    }
+
+    function startTimerLoop() {
+      clearInterval(timerTickInterval);
+      timerTickInterval = setInterval(function () {
+        if (!state.timer.isRunning || state.timer.isLocked) return;
+        if (state.timer.remainingSeconds > 0) {
+          state.timer.remainingSeconds -= 1;
+          if (state.timer.remainingSeconds <= 0) {
+            state.timer.remainingSeconds = 0;
+            state.timer.isRunning = false;
+            state.timer.isLocked = true;
+            saveState();
+            updateTimerUI();
+            showTimeUpOverlay();
+            return;
+          }
+          if (state.timer.remainingSeconds % 5 === 0) {
+            saveState();
+          }
+          updateTimerUI();
+        }
+      }, 1000);
+    }
+
+    function showTimeUpOverlay() {
+      closePlayer();
+      document.getElementById('timeUpOverlay').classList.remove('hidden');
+    }
+
+    function hideTimeUpOverlay() {
+      document.getElementById('timeUpOverlay').classList.add('hidden');
+    }
+
+    function setTimerMinutes(minutes) {
+      const m = Math.min(240, Math.max(1, Math.floor(Number(minutes) || DEFAULT_TIMER_MINUTES)));
+      state.timer.defaultMinutes = m;
+      state.timer.remainingSeconds = m * 60;
+      state.timer.isLocked = false;
+      saveState();
+      hideTimeUpOverlay();
+      updateTimerUI();
+      showToast('⏰ Đã đặt hẹn giờ ' + m + ' phút', 'success');
+    }
+
+    function adjustTimerMinutes(delta) {
+      const inp = document.getElementById('customTimerInput');
+      const cur = parseInt(inp ? inp.value : '', 10) || Math.max(1, Math.ceil(state.timer.remainingSeconds / 60));
+      const next = Math.min(240, Math.max(1, cur + delta));
+      if (inp) inp.value = next;
+    }
+
+    function applyCustomTimer() {
+      const inp = document.getElementById('customTimerInput');
+      const val = parseInt(inp ? inp.value : '', 10);
+      if (isNaN(val) || val < 1 || val > 240) {
+        showToast('Vui lòng chọn số phút từ 1 đến 240.', 'error');
+        return;
+      }
+      setTimerMinutes(val);
+    }
+
+    function toggleTimerRunning() {
+      if (state.timer.remainingSeconds <= 0) {
+        state.timer.remainingSeconds = state.timer.defaultMinutes * 60;
+        state.timer.isLocked = false;
+      }
+      state.timer.isRunning = !state.timer.isRunning;
+      saveState();
+      updateTimerUI();
+    }
+
+    function resetTimerToDefault() {
+      state.timer.remainingSeconds = DEFAULT_TIMER_MINUTES * 60;
+      state.timer.defaultMinutes = DEFAULT_TIMER_MINUTES;
+      state.timer.isRunning = false;
+      state.timer.isLocked = false;
+      saveState();
+      hideTimeUpOverlay();
+      updateTimerUI();
+      showToast('↻ Đã đặt lại hẹn giờ 30 phút');
+    }
+
+    // ==================== PIN MODAL & PARENT MODE ====================
+    function openPinModal(purpose) {
+      pinPurpose = purpose || 'parent';
+      enteredPin = '';
+      isCheckingPin = false;
+      document.getElementById('pinError').textContent = '';
+      document.getElementById('pinModalTitle').textContent =
+        pinPurpose === 'unlock' ? 'Mở khóa hết giờ' : 'Nhập mã PIN Bố Mẹ';
+      document.getElementById('pinHintText').style.display = state.pin === DEFAULT_PIN ? 'block' : 'none';
+      updatePinDots();
+      document.getElementById('pinModal').classList.remove('hidden');
+    }
+
+    function closePinModal() {
+      enteredPin = '';
+      isCheckingPin = false;
+      document.getElementById('pinModal').classList.add('hidden');
+    }
+
+    function updatePinDots() {
+      const dots = document.querySelectorAll('#pinDots .pin-dot');
+      dots.forEach(function (dot, i) {
+        dot.classList.toggle('filled', i < enteredPin.length);
+      });
+    }
+
+    function pinInput(digit) {
+      if (isCheckingPin || enteredPin.length >= 4) return;
+      enteredPin += String(digit);
+      document.getElementById('pinError').textContent = '';
+      updatePinDots();
+
+      if (enteredPin.length === 4) {
+        isCheckingPin = true;
+        setTimeout(function () {
+          if (enteredPin === state.pin) {
+            closePinModal();
+            if (pinPurpose === 'unlock') {
+              state.timer.isLocked = false;
+              state.timer.remainingSeconds = (state.timer.defaultMinutes || DEFAULT_TIMER_MINUTES) * 60;
+              state.timer.isRunning = false;
+              saveState();
+              hideTimeUpOverlay();
+              updateTimerUI();
+              enterParentMode('timer');
+              showToast('🔓 Đã mở khóa và nạp lại thời gian!', 'success');
+            } else {
+              enterParentMode('videos');
+            }
+          } else {
+            document.getElementById('pinError').textContent = 'Mã PIN không đúng, thử lại nhé!';
+            enteredPin = '';
+            updatePinDots();
+            isCheckingPin = false;
+          }
+        }, 120);
+      }
+    }
+
+    function pinBackspace() {
+      if (isCheckingPin || enteredPin.length === 0) return;
+      enteredPin = enteredPin.slice(0, -1);
+      updatePinDots();
+    }
+
+    function enterParentMode(initialTab) {
+      closePlayer();
+      document.getElementById('kidView').classList.add('hidden');
+      document.getElementById('parentView').classList.remove('hidden');
+      switchParentTab(initialTab || 'videos');
+      renderChannelSuggestions();
+      renderManageList();
+      updateTimerUI();
+      window.scrollTo(0, 0);
+    }
+
+    function exitParentMode() {
+      resetVideoForm();
+      document.getElementById('parentView').classList.add('hidden');
+      document.getElementById('kidView').classList.remove('hidden');
+      renderKidView();
+      updateTimerUI();
+      window.scrollTo(0, 0);
+    }
+
+    function switchParentTab(tab) {
+      const tabs = {
+        videos: { btn: 'tabBtnVideos', panel: 'parentTabVideos' },
+        timer: { btn: 'tabBtnTimer', panel: 'parentTabTimer' },
+        pin: { btn: 'tabBtnPin', panel: 'parentTabPin' }
+      };
+      Object.keys(tabs).forEach(function (k) {
+        const isActive = k === tab;
+        document.getElementById(tabs[k].btn).classList.toggle('active', isActive);
+        document.getElementById(tabs[k].panel).classList.toggle('hidden', !isActive);
+      });
+    }
+
+    // ==================== PARENT VIDEO MANAGEMENT ====================
+    async function pasteUrlFromClipboard() {
+      const input = document.getElementById('ytUrlInput');
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text && text.trim()) {
+            input.value = text.trim();
+            fetchYouTubeMeta(true);
+            return;
+          }
+        }
+        showToast('Hãy nhấn giữ vào ô nhập rồi chọn Dán (Paste).');
+      } catch (e) {
+        showToast('Hãy nhấn giữ vào ô nhập rồi chọn Dán (Paste).');
+      }
+    }
+
+    function handleUrlInputDebounced() {
+      const parsed = parseYouTubeUrl(document.getElementById('ytUrlInput').value.trim());
+      updatePlaylistExtractUI(parsed);
+      clearTimeout(urlDebounceTimer);
+      urlDebounceTimer = setTimeout(function () {
+        fetchYouTubeMeta(false);
+      }, 450);
+    }
+
+    function updatePlaylistExtractUI(parsed) {
+      const editId = document.getElementById('editVideoId').value.trim();
+      const box = document.getElementById('playlistExtractBox');
+      const check = document.getElementById('extractPlaylistCheck');
+      const hint = document.getElementById('playlistExtractHint');
+      if (!box || !check) return;
+
+      if (!editId && parsed && parsed.listId) {
+        box.classList.remove('hidden');
+        if (lastDetectedListId !== parsed.listId) {
+          lastDetectedListId = parsed.listId;
+          // Auto-check for pure playlist links; optional for watch?v=...&list=...
+          check.checked = parsed.type === 'playlist';
+        }
+        if (hint) {
+          if (parsed.type === 'playlist') {
+            hint.textContent = 'Mỗi video trong playlist sẽ hiển thị thành một thẻ riêng như khi thêm từng link lẻ.';
+          } else {
+            hint.textContent = 'Link video này có kèm Playlist — bật ô trên nếu bạn muốn tách toàn bộ danh sách phát thành từng video riêng.';
+          }
+        }
+      } else {
+        box.classList.add('hidden');
+        lastDetectedListId = '';
+      }
+      syncSaveButtonLabel();
+    }
+
+    function syncSaveButtonLabel() {
+      const editId = document.getElementById('editVideoId').value.trim();
+      const box = document.getElementById('playlistExtractBox');
+      const check = document.getElementById('extractPlaylistCheck');
+      const modeWrap = document.getElementById('playlistModeWrap');
+      const titleGroup = document.getElementById('titleFormGroup');
+      const saveBtn = document.getElementById('saveVideoBtn');
+      const isExpandMode = !editId && box && !box.classList.contains('hidden') && check && check.checked;
+
+      if (modeWrap) modeWrap.classList.toggle('hidden', !isExpandMode);
+      if (titleGroup) titleGroup.classList.toggle('hidden', isExpandMode);
+      if (saveBtn && !isExtractingPlaylist) {
+        if (editId) {
+          saveBtn.textContent = '💾 Lưu thay đổi';
+        } else if (isExpandMode) {
+          saveBtn.textContent = '📑 Tách & Thêm từng video';
+        } else {
+          saveBtn.textContent = '➕ Thêm vào danh sách';
+        }
+      }
+    }
+
+    async function fetchVideoMetaByUrl(targetUrl, timeoutMs) {
+      const fetchJsonWithTimeout = async function (endpoint) {
+        let controller = null;
+        let timer = null;
+        try {
+          if (typeof AbortController !== 'undefined') {
+            controller = new AbortController();
+            timer = setTimeout(function () { controller.abort(); }, timeoutMs || 6000);
+          }
+          const res = await fetch(endpoint, controller ? { signal: controller.signal } : undefined);
+          if (timer) clearTimeout(timer);
+          if (!res.ok) return null;
+          return await res.json();
+        } catch (e) {
+          if (timer) clearTimeout(timer);
+          return null;
+        }
+      };
+
+      const json = await fetchJsonWithTimeout('https://noembed.com/embed?url=' + encodeURIComponent(targetUrl));
+      if (json && json.title && !json.error) {
+        return { title: json.title, channel: json.author_name || '' };
+      }
+
+      const json2 = await fetchJsonWithTimeout('https://www.youtube.com/oembed?url=' + encodeURIComponent(targetUrl) + '&format=json');
+      if (json2 && json2.title) {
+        return { title: json2.title, channel: json2.author_name || '' };
+      }
+      return null;
+    }
+
+    function destroyExtractorPlayer() {
+      if (activeExtractorPlayer) {
+        try {
+          if (typeof activeExtractorPlayer.destroy === 'function') activeExtractorPlayer.destroy();
+        } catch (e) {}
+        activeExtractorPlayer = null;
+      }
+      const host = document.getElementById('ytExtractorHost');
+      if (host) host.innerHTML = '';
+    }
+
+    function extractPlaylistVideoIds(listId) {
+      return waitForYouTubeApi(9000).then(function () {
+        return new Promise(function (resolve, reject) {
+          destroyExtractorPlayer();
+          const host = document.getElementById('ytExtractorHost');
+          if (!host) {
+            reject(new Error('Không tìm thấy vùng đọc playlist.'));
+            return;
+          }
+
+          const mountId = 'ytExtractMount_' + Date.now();
+          host.innerHTML = '<div id="' + mountId + '"></div>';
+
+          let settled = false;
+          let pollTimer = null;
+          let timeoutTimer = null;
+
+          const finish = function (err, ids) {
+            if (settled) return;
+            settled = true;
+            clearInterval(pollTimer);
+            clearTimeout(timeoutTimer);
+            destroyExtractorPlayer();
+            if (err) reject(err);
+            else resolve(ids);
+          };
+
+          const tryReadList = function (playerInstance) {
+            if (extractCancelled) {
+              finish(new Error('CANCELLED'));
+              return true;
+            }
+            try {
+              if (playerInstance && typeof playerInstance.getPlaylist === 'function') {
+                const rawList = playerInstance.getPlaylist();
+                if (Array.isArray(rawList) && rawList.length > 0) {
+                  const cleanIds = [];
+                  const seen = {};
+                  rawList.forEach(function (id) {
+                    if (typeof id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(id) && !seen[id]) {
+                      seen[id] = true;
+                      cleanIds.push(id);
+                    }
+                  });
+                  if (cleanIds.length > 0) {
+                    finish(null, cleanIds);
+                    return true;
+                  }
+                }
+              }
+            } catch (e) {}
+            return false;
+          };
+
+          const playerVars = {
+            autoplay: 0,
+            controls: 0,
+            mute: 1,
+            playsinline: 1,
+            listType: 'playlist',
+            list: listId
+          };
+
+          if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+            playerVars.origin = window.location.origin;
+          }
+
+          try {
+            activeExtractorPlayer = new YT.Player(mountId, {
+              width: '200',
+              height: '200',
+              host: 'https://www.youtube-nocookie.com',
+              playerVars: playerVars,
+              events: {
+                onReady: function (e) {
+                  try { e.target.mute(); } catch (err) {}
+                  if (tryReadList(e.target)) return;
+                  try {
+                    e.target.cuePlaylist({ listType: 'playlist', list: listId, index: 0 });
+                  } catch (err) {}
+                },
+                onStateChange: function (e) {
+                  tryReadList(e.target);
+                },
+                onError: function () {
+                  // Wait briefly in case first item is restricted but playlist list is still readable
+                  setTimeout(function () {
+                    if (!tryReadList(activeExtractorPlayer)) {
+                      finish(new Error('Không thể đọc danh sách video từ playlist này (có thể là Playlist riêng tư, rỗng hoặc YouTube Mix tự động).'));
+                    }
+                  }, 1200);
+                }
+              }
+            });
+          } catch (e) {
+            finish(new Error('Không thể khởi tạo bộ đọc playlist YouTube.'));
+            return;
+          }
+
+          pollTimer = setInterval(function () {
+            tryReadList(activeExtractorPlayer);
+          }, 250);
+
+          timeoutTimer = setTimeout(function () {
+            if (!tryReadList(activeExtractorPlayer)) {
+              finish(new Error('Hết thời gian đọc playlist. Hãy đảm bảo playlist ở chế độ Công khai (Public/Unlisted) rồi thử lại.'));
+            }
+          }, 11000);
+        });
+      });
+    }
+
+    function setExtractProgress(percent, text) {
+      const wrap = document.getElementById('extractProgressWrap');
+      const bar = document.getElementById('extractProgressBar');
+      const label = document.getElementById('extractProgressText');
+      if (wrap) wrap.classList.remove('hidden');
+      if (bar) bar.style.width = Math.max(0, Math.min(100, percent)) + '%';
+      if (label) label.textContent = text;
+    }
+
+    function hideExtractProgress() {
+      const wrap = document.getElementById('extractProgressWrap');
+      const bar = document.getElementById('extractProgressBar');
+      if (wrap) wrap.classList.add('hidden');
+      if (bar) bar.style.width = '0%';
+    }
+
+    function cancelPlaylistExtraction() {
+      if (!isExtractingPlaylist) return;
+      extractCancelled = true;
+      destroyExtractorPlayer();
+      showToast('Đã dừng tách playlist.');
+    }
+
+    async function importPlaylistAsIndividualVideos(listId, options) {
+      if (isExtractingPlaylist) return;
+      const opts = options || {};
+      const groupMode = opts.groupMode || 'original';
+      const fallbackChannel = (opts.customChannel || '').trim();
+      const saveBtn = document.getElementById('saveVideoBtn');
+      const statusEl = document.getElementById('fetchStatus');
+
+      isExtractingPlaylist = true;
+      extractCancelled = false;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ Đang tách playlist...';
+      }
+
+      if (opts.showFormProgress) {
+        setExtractProgress(8, 'Đang đọc danh sách video từ YouTube...');
+      } else {
+        showToast('⏳ Đang đọc danh sách video từ playlist...');
+      }
+
+      try {
+        const allIds = await extractPlaylistVideoIds(listId);
+        if (extractCancelled) throw new Error('CANCELLED');
+
+        // Skip videos already saved individually
+        const existingVideoIds = {};
+        state.videos.forEach(function (v) {
+          if (v.type === 'video' && v.ytId) existingVideoIds[v.ytId] = true;
+        });
+
+        const newIds = allIds.filter(function (id) { return !existingVideoIds[id]; });
+        const skippedCount = allIds.length - newIds.length;
+
+        if (newIds.length === 0) {
+          showToast('Tất cả ' + allIds.length + ' video trong playlist này đã có sẵn trong danh sách!');
+          return { added: 0, skipped: skippedCount };
+        }
+
+        // Fetch metadata in small batches of 4 to keep it fast and responsive
+        const batchSize = 4;
+        const extractedVideos = [];
+        let processed = 0;
+
+        for (let i = 0; i < newIds.length; i += batchSize) {
+          if (extractCancelled) break;
+          const batch = newIds.slice(i, i + batchSize);
+          const results = await Promise.all(batch.map(async function (ytId, offset) {
+            const videoUrl = 'https://www.youtube.com/watch?v=' + ytId;
+            const meta = await fetchVideoMetaByUrl(videoUrl, 5500);
+            const title = (meta && meta.title) ? meta.title : ('Video #' + (i + offset + 1) + ' (' + ytId + ')');
+            let channel = 'Khác';
+            if (groupMode === 'group') {
+              channel = fallbackChannel || (meta && meta.channel) || 'Playlist';
+            } else {
+              channel = (meta && meta.channel) || fallbackChannel || 'Khác';
+            }
+            return {
+              id: 'vid-' + Date.now() + '-' + (i + offset) + '-' + Math.floor(Math.random() * 1000),
+              type: 'video',
+              ytId: ytId,
+              url: videoUrl,
+              title: title,
+              channel: channel
+            };
+          }));
+
+          results.forEach(function (v) { extractedVideos.push(v); });
+          processed += batch.length;
+
+          const pct = Math.round(15 + (processed / newIds.length) * 85);
+          const progressMsg = 'Đang lấy tên gốc: ' + processed + ' / ' + newIds.length + ' video...';
+          if (opts.showFormProgress) {
+            setExtractProgress(pct, progressMsg);
+          } else if (statusEl) {
+            statusEl.textContent = '⏳ ' + progressMsg;
+          }
+        }
+
+        if (extractedVideos.length > 0) {
+          // Optionally remove old single-playlist item when expanding an existing entry
+          if (opts.replaceItemId) {
+            const idx = state.videos.findIndex(function (v) { return v.id === opts.replaceItemId; });
+            if (idx !== -1) {
+              state.videos.splice.apply(state.videos, [idx, 1].concat(extractedVideos));
+            } else {
+              state.videos = state.videos.concat(extractedVideos);
+            }
+          } else {
+            state.videos = state.videos.concat(extractedVideos);
+          }
+
+          saveState();
+          renderChannelSuggestions();
+          renderManageList();
+
+          let msg = '✅ Đã tách và thêm ' + extractedVideos.length + ' video riêng biệt!';
+          if (skippedCount > 0) {
+            msg += ' (Bỏ qua ' + skippedCount + ' video trùng)';
+          }
+          if (extractCancelled) {
+            msg = '⏹ Đã dừng — lưu trước ' + extractedVideos.length + ' video vừa tách!';
+          }
+          showToast(msg, 'success');
+          if (opts.showFormProgress) resetVideoForm();
+        }
+        return { added: extractedVideos.length, skipped: skippedCount };
+      } catch (err) {
+        if (err && err.message === 'CANCELLED') {
+          return { added: 0, skipped: 0 };
+        }
+        const msg = (err && err.message) ? err.message : 'Không thể tách playlist này.';
+        if (statusEl) statusEl.textContent = '⚠️ ' + msg;
+        showToast(msg, 'error');
+        return { added: 0, skipped: 0 };
+      } finally {
+        isExtractingPlaylist = false;
+        extractCancelled = false;
+        destroyExtractorPlayer();
+        hideExtractProgress();
+        if (saveBtn) saveBtn.disabled = false;
+        syncSaveButtonLabel();
+      }
+    }
+
+    function askExpandExistingPlaylist(id) {
+      const item = state.videos.find(function (v) { return v.id === id; });
+      if (!item || item.type !== 'playlist') return;
+      openConfirmModal(
+        'Tách playlist thành từng video?',
+        'Hệ thống sẽ tách toàn bộ video trong "' + item.title + '" thành các thẻ video riêng biệt (giữ tên video và kênh gốc) rồi thay thế mục Playlist cũ.',
+        function () {
+          importPlaylistAsIndividualVideos(item.ytId, {
+            groupMode: 'original',
+            customChannel: item.channel || item.title,
+            replaceItemId: item.id,
+            showFormProgress: false
+          });
+        }
+      );
+    }
+
+    async function fetchYouTubeMeta(manualTrigger) {
+      const urlVal = document.getElementById('ytUrlInput').value.trim();
+      const statusEl = document.getElementById('fetchStatus');
+      const parsed = parseYouTubeUrl(urlVal);
+      updatePlaylistExtractUI(parsed);
+
+      if (!parsed) {
+        if (manualTrigger) {
+          statusEl.textContent = '⚠️ Link chưa đúng định dạng YouTube.';
+        } else {
+          statusEl.textContent = '';
+        }
+        return;
+      }
+
+      if (!manualTrigger && lastAutoFetchedId === parsed.ytId) return;
+      lastAutoFetchedId = parsed.ytId;
+      statusEl.textContent = parsed.type === 'playlist'
+        ? '⏳ Đang kiểm tra thông tin Playlist...'
+        : '⏳ Đang lấy tên video và tên kênh gốc...';
+
+      const data = await fetchVideoMetaByUrl(parsed.url, 6000);
+
+      if (data) {
+        const titleInput = document.getElementById('videoTitleInput');
+        const channelInput = document.getElementById('videoChannelInput');
+        if (manualTrigger || !titleInput.value.trim()) {
+          titleInput.value = data.title;
+        }
+        if (data.channel && (manualTrigger || !channelInput.value.trim())) {
+          channelInput.value = data.channel;
+        } else if (parsed.type === 'playlist' && !channelInput.value.trim()) {
+          channelInput.value = data.title;
+        }
+        statusEl.textContent = '✅ Đã lấy: ' + data.title + (data.channel ? ' (' + data.channel + ')' : '');
+      } else {
+        statusEl.textContent = parsed.type === 'playlist'
+          ? '📑 Đã nhận diện Playlist — bấm "Tách & Thêm từng video" để lấy toàn bộ video bên trong.'
+          : 'ℹ️ Không tự lấy được tiêu đề gốc, bố mẹ nhập tên video bên dưới nhé.';
+      }
+    }
+
+    function handleSaveVideo(event) {
+      event.preventDefault();
+      if (isExtractingPlaylist) return;
+
+      const editId = document.getElementById('editVideoId').value.trim();
+      const urlVal = document.getElementById('ytUrlInput').value.trim();
+      const titleVal = document.getElementById('videoTitleInput').value.trim();
+      const channelVal = document.getElementById('videoChannelInput').value.trim() || 'Khác';
+
+      const parsed = parseYouTubeUrl(urlVal);
+      if (!parsed) {
+        showToast('Link hoặc ID YouTube không hợp lệ!', 'error');
+        return;
+      }
+
+      // If adding a new playlist (or video link with playlist) and "Tách playlist" is checked
+      const extractBox = document.getElementById('playlistExtractBox');
+      const extractCheck = document.getElementById('extractPlaylistCheck');
+      if (!editId && parsed.listId && extractBox && !extractBox.classList.contains('hidden') && extractCheck && extractCheck.checked) {
+        const groupMode = document.getElementById('playlistGroupMode').value || 'original';
+        importPlaylistAsIndividualVideos(parsed.listId, {
+          groupMode: groupMode,
+          customChannel: document.getElementById('videoChannelInput').value.trim(),
+          showFormProgress: true
+        });
+        return;
+      }
+
+      if (!titleVal) {
+        showToast('Vui lòng nhập tên video!', 'error');
+        return;
+      }
+
+      if (editId) {
+        const idx = state.videos.findIndex(function (v) { return v.id === editId; });
+        if (idx !== -1) {
+          state.videos[idx] = {
+            id: editId,
+            type: parsed.type,
+            ytId: parsed.ytId,
+            url: parsed.url,
+            title: titleVal,
+            channel: channelVal
+          };
+          showToast('✅ Đã cập nhật video!', 'success');
+        }
+      } else {
+        state.videos.push({
+          id: 'vid-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          type: parsed.type,
+          ytId: parsed.ytId,
+          url: parsed.url,
+          title: titleVal,
+          channel: channelVal
+        });
+        showToast('✅ Đã thêm video cho bé!', 'success');
+      }
+
+      saveState();
+      resetVideoForm();
+      renderChannelSuggestions();
+      renderManageList();
+    }
+
+    function resetVideoForm() {
+      document.getElementById('editVideoId').value = '';
+      document.getElementById('ytUrlInput').value = '';
+      document.getElementById('videoTitleInput').value = '';
+      document.getElementById('videoChannelInput').value = '';
+      document.getElementById('fetchStatus').textContent = '';
+      document.getElementById('videoFormHeading').textContent = '➕ Thêm Video / Playlist YouTube';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      const box = document.getElementById('playlistExtractBox');
+      if (box) box.classList.add('hidden');
+      hideExtractProgress();
+      lastAutoFetchedId = '';
+      lastDetectedListId = '';
+      syncSaveButtonLabel();
+    }
+
+    function startEditVideo(id) {
+      const item = state.videos.find(function (v) { return v.id === id; });
+      if (!item) return;
+      document.getElementById('editVideoId').value = item.id;
+      document.getElementById('ytUrlInput').value = item.url || item.ytId;
+      document.getElementById('videoTitleInput').value = item.title || '';
+      document.getElementById('videoChannelInput').value = item.channel || '';
+      document.getElementById('fetchStatus').textContent = '';
+      document.getElementById('videoFormHeading').textContent = '✏️ Sửa thông tin Video';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      const box = document.getElementById('playlistExtractBox');
+      if (box) box.classList.add('hidden');
+      lastAutoFetchedId = item.ytId;
+      lastDetectedListId = '';
+      syncSaveButtonLabel();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function moveVideo(idx, direction) {
+      const target = idx + direction;
+      if (target < 0 || target >= state.videos.length) return;
+      const temp = state.videos[idx];
+      state.videos[idx] = state.videos[target];
+      state.videos[target] = temp;
+      saveState();
+      renderManageList();
+    }
+
+    function askDeleteVideo(id) {
+      const item = state.videos.find(function (v) { return v.id === id; });
+      if (!item) return;
+      openConfirmModal('Xóa video này?', 'Bé sẽ không còn thấy "' + item.title + '" trong danh sách nữa.', function () {
+        state.videos = state.videos.filter(function (v) { return v.id !== id; });
+        saveState();
+        renderChannelSuggestions();
+        renderManageList();
+        showToast('Đã xóa video khỏi danh sách.');
+      });
+    }
+
+    function renderChannelSuggestions() {
+      const dl = document.getElementById('channelSuggestions');
+      if (!dl) return;
+      dl.innerHTML = '';
+      getUniqueChannels().forEach(function (ch) {
+        const opt = document.createElement('option');
+        opt.value = ch;
+        dl.appendChild(opt);
+      });
+    }
+
+    function renderManageList() {
+      const listEl = document.getElementById('manageVideoList');
+      const heading = document.getElementById('manageListHeading');
+      if (!listEl || !heading) return;
+
+      heading.textContent = '📋 Danh sách đã phê duyệt (' + state.videos.length + ')';
+      listEl.innerHTML = '';
+
+      if (state.videos.length === 0) {
+        listEl.innerHTML = '<p style="margin: 8px 0; font-size: 14px; color: var(--muted); text-align: center;">Danh sách đang trống. Hãy dán link YouTube ở phía trên để thêm video.</p>';
+        return;
+      }
+
+      state.videos.forEach(function (item, idx) {
+        const row = document.createElement('div');
+        row.className = 'manage-item';
+
+        const thumbUrl = getThumbnailUrl(item);
+        const typeLabel = item.type === 'playlist' ? 'Playlist' : 'Video';
+        const expandBtnHtml = item.type === 'playlist'
+          ? '<button type="button" class="btn-extract-sm" onclick="askExpandExistingPlaylist(\'' + escapeHtml(item.id) + '\')">📑 Tách</button>'
+          : '';
+
+        row.innerHTML =
+          '<img class="manage-thumb" src="' + escapeHtml(thumbUrl) + '" alt="" onerror="this.onerror=null;this.src=\'' + FALLBACK_THUMB + '\';" />' +
+          '<div class="manage-info">' +
+            '<p class="manage-title">' + escapeHtml(item.title) + '</p>' +
+            '<p class="manage-meta">📺 ' + escapeHtml(item.channel || 'Khác') + ' • ' + typeLabel + '</p>' +
+          '</div>' +
+          '<div class="manage-actions">' +
+            expandBtnHtml +
+            '<button type="button" class="icon-sm-btn" ' + (idx === 0 ? 'disabled' : '') + ' onclick="moveVideo(' + idx + ', -1)" aria-label="Lên">↑</button>' +
+            '<button type="button" class="icon-sm-btn" ' + (idx === state.videos.length - 1 ? 'disabled' : '') + ' onclick="moveVideo(' + idx + ', 1)" aria-label="Xuống">↓</button>' +
+            '<button type="button" class="icon-sm-btn" onclick="startEditVideo(\'' + escapeHtml(item.id) + '\')" aria-label="Sửa">✏️</button>' +
+            '<button type="button" class="btn-danger" onclick="askDeleteVideo(\'' + escapeHtml(item.id) + '\')">Xóa</button>' +
+          '</div>';
+
+        listEl.appendChild(row);
+      });
+    }
+
+    // ==================== PIN CHANGE & BACKUP ====================
+    function handleChangePin(event) {
+      event.preventDefault();
+      const p1 = document.getElementById('newPinInput').value.trim();
+      const p2 = document.getElementById('confirmPinInput').value.trim();
+
+      if (!/^\d{4}$/.test(p1)) {
+        showToast('Mã PIN phải gồm đúng 4 chữ số!', 'error');
+        return;
+      }
+      if (p1 !== p2) {
+        showToast('Hai lần nhập mã PIN không khớp!', 'error');
+        return;
+      }
+
+      state.pin = p1;
+      saveState();
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('confirmPinInput').value = '';
+      showToast('🔐 Đã cập nhật mã PIN mới!', 'success');
+    }
+
+    function exportBackup() {
+      try {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'kenh-be-xem-v10-backup.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        showToast('Đã tải xuống file sao lưu!', 'success');
+      } catch (e) {
+        showToast('Không thể xuất file sao lưu trên trình duyệt này.', 'error');
+      }
+    }
+
+    function importBackup(event) {
+      const file = event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          if (!parsed || !Array.isArray(parsed.videos)) {
+            throw new Error('Invalid format');
+          }
+          state.videos = parsed.videos.filter(function (v) {
+            return v && typeof v.ytId === 'string' && v.ytId.length > 0;
+          });
+          if (typeof parsed.pin === 'string' && /^\d{4}$/.test(parsed.pin)) {
+            state.pin = parsed.pin;
+          }
+          if (parsed.timer && typeof parsed.timer.defaultMinutes === 'number') {
+            const defMin = Math.min(240, Math.max(1, Math.floor(parsed.timer.defaultMinutes)));
+            state.timer.defaultMinutes = defMin;
+            state.timer.remainingSeconds = defMin * 60;
+            state.timer.isLocked = false;
+            state.timer.isRunning = false;
+          }
+          saveState();
+          renderChannelSuggestions();
+          renderManageList();
+          updateTimerUI();
+          showToast('Đã khôi phục ' + state.videos.length + ' video!', 'success');
+        } catch (e) {
+          showToast('File sao lưu không hợp lệ!', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function askResetDefaults() {
+      openConfirmModal('Khôi phục mặc định?', 'Toàn bộ danh sách video hiện tại sẽ được thay bằng 3 video mẫu và PIN về 1234.', function () {
+        state = createDefaultState();
+        activeChannel = 'ALL';
+        saveState();
+        renderChannelSuggestions();
+        renderManageList();
+        updateTimerUI();
+        showToast('Đã khôi phục cài đặt mặc định!', 'success');
+      });
+    }
+
+    // ==================== CONFIRM MODAL ====================
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+      const okBtn = document.getElementById('confirmOkBtn');
+      okBtn.onclick = function () {
+        const fn = confirmCallback;
+        closeConfirmModal();
+        if (typeof fn === 'function') fn();
+      };
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // ==================== INIT ====================
+    function initApp() {
+      try {
+        const isStandalone = (window.navigator && window.navigator.standalone === true) ||
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        if (isStandalone) {
+          const tip = document.getElementById('iosStandaloneTip');
+          if (tip) tip.classList.remove('hidden');
+        }
+      } catch (e) {}
+
+      renderKidView();
+      updateTimerUI();
+      startTimerLoop();
+
+      if (state.timer.isLocked || state.timer.remainingSeconds <= 0) {
+        showTimeUpOverlay();
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
